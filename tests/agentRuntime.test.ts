@@ -17,17 +17,21 @@ describe("agent runtime configuration", () => {
     expect(isAgentOrchestrationEnabled()).toBe(false);
   });
 
-  it("requires openai provider + key for llm refinement", () => {
+  it("requires explicit external opt-in + openai provider + key for llm refinement", () => {
     process.env.AGENT_ORCHESTRATION_ENABLED = "true";
     process.env.LLM_ENABLE_REFINEMENT = "true";
     process.env.LLM_PROVIDER = "openai";
+    process.env.ALLOW_EXTERNAL_LLM = "false";
     process.env.OPENAI_API_KEY = "";
     expect(isOpenAiProviderConfigured()).toBe(false);
     expect(shouldUseLlmRefinement()).toBe(false);
 
     process.env.OPENAI_API_KEY = "test-key";
+    expect(isOpenAiProviderConfigured()).toBe(false);
+    expect(shouldUseLlmRefinement()).toBe(false);
+
+    process.env.ALLOW_EXTERNAL_LLM = "true";
     expect(isOpenAiProviderConfigured()).toBe(true);
     expect(shouldUseLlmRefinement()).toBe(true);
   });
 });
-

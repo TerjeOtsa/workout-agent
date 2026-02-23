@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { ActivityLevel, Prisma, SplitType, UserGoal } from "@prisma/client";
+import { ActivityLevel, Prisma, SplitType, UserGoal, UserRole } from "@prisma/client";
 import { PrismaClient } from "@prisma/client";
 import { addDays, startOfWeek } from "date-fns";
 import { COMMON_EXERCISES } from "../lib/data/exercises";
@@ -22,13 +22,46 @@ async function seedExercises() {
 }
 
 async function seedDemoUser() {
-  const email = "demo@overload.local";
-  const passwordHash = await bcrypt.hash("demo123", 10);
+  const requestedEmail = (process.env.SEED_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  const legacyEmail = "demo@overload.local";
+  const requestedPassword = (process.env.SEED_ADMIN_PASSWORD ?? "").trim();
+  if (!requestedEmail || requestedEmail === "your-admin@email.com") {
+    throw new Error("Set SEED_ADMIN_EMAIL in .env before seeding.");
+  }
+  if (!requestedPassword || requestedPassword === "replace-with-strong-password" || requestedPassword.length < 12) {
+    throw new Error("Set SEED_ADMIN_PASSWORD in .env before seeding (minimum 12 characters).");
+  }
+  const email = requestedEmail;
+  const plainPassword = requestedPassword;
+  const passwordHash = await bcrypt.hash(plainPassword, 10);
+
+  const currentAdmin = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (!currentAdmin) {
+    const legacyAdmin = await prisma.user.findUnique({
+      where: { email: legacyEmail },
+      select: { id: true },
+    });
+    if (legacyAdmin) {
+      await prisma.user.update({
+        where: { id: legacyAdmin.id },
+        data: {
+          email,
+        },
+      });
+    }
+  }
 
   const user = await prisma.user.upsert({
     where: { email },
     update: {
       passwordHash,
+      role: UserRole.ADMIN,
+      loginEnabled: true,
+      canManageUsers: true,
+      canViewAgentRunLogs: true,
       name: "Demo Athlete",
       sex: "male",
       age: 32,
@@ -39,6 +72,10 @@ async function seedDemoUser() {
     create: {
       email,
       passwordHash,
+      role: UserRole.ADMIN,
+      loginEnabled: true,
+      canManageUsers: true,
+      canViewAgentRunLogs: true,
       name: "Demo Athlete",
       sex: "male",
       age: 32,
@@ -46,6 +83,16 @@ async function seedDemoUser() {
       activityLevel: ActivityLevel.MODERATE,
       nutritionGoal: UserGoal.MAINTAIN,
       targetRateKgPerWeek: 0.25,
+    },
+  });
+
+  await prisma.user.updateMany({
+    where: { email: legacyEmail },
+    data: {
+      role: UserRole.USER,
+      loginEnabled: false,
+      canManageUsers: false,
+      canViewAgentRunLogs: false,
     },
   });
 

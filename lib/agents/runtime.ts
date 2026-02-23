@@ -3,10 +3,13 @@ export function isAgentOrchestrationEnabled() {
 }
 
 export function isOpenAiProviderConfigured() {
-  return (process.env.LLM_PROVIDER ?? "mock").toLowerCase() === "openai" && Boolean(process.env.OPENAI_API_KEY);
+  return (
+    process.env.ALLOW_EXTERNAL_LLM === "true" &&
+    (process.env.LLM_PROVIDER ?? "mock").toLowerCase() === "openai" &&
+    Boolean(process.env.OPENAI_API_KEY)
+  );
 }
 
 export function shouldUseLlmRefinement() {
   return isAgentOrchestrationEnabled() && process.env.LLM_ENABLE_REFINEMENT === "true" && isOpenAiProviderConfigured();
 }
-

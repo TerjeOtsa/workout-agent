@@ -24,6 +24,17 @@ export async function POST(request: Request) {
     if (!isValid) {
       return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
     }
+    if (!user.loginEnabled) {
+      return NextResponse.json({ error: "Login is disabled for this account." }, { status: 403 });
+    }
+
+    const hasOnboardingData = await prisma.goalProfile.findFirst({
+      where: {
+        userId: user.id,
+        isActive: true,
+      },
+      select: { id: true },
+    });
 
     const token = await createSessionToken(user.id);
     await setSessionCookie(token);
@@ -32,6 +43,7 @@ export async function POST(request: Request) {
         id: user.id,
         email: user.email,
       },
+      nextPath: hasOnboardingData ? "/calendar" : "/onboarding",
     });
   } catch (error) {
     return NextResponse.json(

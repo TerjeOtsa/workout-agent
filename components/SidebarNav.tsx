@@ -13,15 +13,20 @@ const NAV_ITEMS = [
   { href: "/settings", label: "User Profile" },
 ];
 
-export function SidebarNav() {
+type SidebarNavProps = {
+  showAdmin?: boolean;
+};
+
+export function SidebarNav({ showAdmin = false }: SidebarNavProps) {
   const pathname = usePathname();
+  const navItems = showAdmin ? [...NAV_ITEMS, { href: "/admin", label: "Admin" }] : NAV_ITEMS;
 
   return (
     <aside className="border-r border-[color:var(--deep-border)] bg-[color:var(--deep-panel)] px-4 py-6 backdrop-blur-xl">
       <h1 className="text-lg font-semibold tracking-tight text-slate-100">Overload Coach</h1>
       <p className="mt-1 text-xs text-slate-400">Training, nutrition, and safety</p>
       <nav className="mt-6 space-y-1">
-        {NAV_ITEMS.map((item) => (
+        {navItems.map((item) => (
           <Link
             key={item.href}
             href={item.href}

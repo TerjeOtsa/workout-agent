@@ -94,6 +94,7 @@ Single env-based config:
 Environment variables:
 - `AGENT_ORCHESTRATION_ENABLED` (`true` by default; set `false` for deterministic no-agent mode)
 - `LLM_PROVIDER` (`mock` or `openai`)
+- `ALLOW_EXTERNAL_LLM` (`false` by default; must be `true` before any external LLM requests are allowed)
 - `OPENAI_API_KEY`
 - `OPENAI_MODEL`
 - `OPENAI_TIMEOUT_MS` (request timeout in ms, default `25000`)
@@ -111,7 +112,8 @@ Environment variables:
 - `WEEK_REGEN_DAILY_LIMIT` (`20` by default)
 
 Runtime modes:
-- With agents: `AGENT_ORCHESTRATION_ENABLED=true` and optionally `LLM_PROVIDER=openai` + key.
+- With local agents only: `AGENT_ORCHESTRATION_ENABLED=true`, `LLM_PROVIDER=mock` (no external calls).
+- With OpenAI agents: `AGENT_ORCHESTRATION_ENABLED=true`, `LLM_PROVIDER=openai`, `ALLOW_EXTERNAL_LLM=true`, and `OPENAI_API_KEY` set.
 - Without agents: `AGENT_ORCHESTRATION_ENABLED=false` (app uses deterministic fallback pipeline and still works end-to-end).
 
 Prompts are versioned in `prompts/v1/*.md`.
@@ -127,6 +129,7 @@ Structured agent calls use provider-side JSON schema mode with strict validation
 - `/nutrition`
 - `/health-docs`
 - `/settings` (User Profile)
+- `/admin` (admin-only user access and permissions)
 
 ## Seed Data
 `prisma/seed.ts` creates:
@@ -138,8 +141,11 @@ Structured agent calls use provider-side JSON schema mode with strict validation
 - sample bodyweight log
 
 Demo credentials:
-- Email: `demo@overload.local`
-- Password: `demo123`
+- Email: set `SEED_ADMIN_EMAIL` in `.env` before seeding
+- Password: set `SEED_ADMIN_PASSWORD` in `.env` before seeding
+- Role: `ADMIN`
+- Login: enabled
+- Extra permissions: manage users, view agent logs
 
 ## Setup
 1. Install deps:
@@ -152,6 +158,7 @@ npm install
 cp .env.example .env
 ```
 On Windows paths with spaces, use an absolute SQLite path in `.env` if needed (for example `file:C:/Users/<you>/overload-coach.db`).
+Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` to your own values before running seed.
 
 3. Run Prisma migrate:
 ```bash
@@ -208,3 +215,4 @@ High-priority publish blockers (P0):
 9. Use `/nutrition` to log meals in plain English, manage pantry quickly (bulk add/remove/clear), and click generated meals to view structured recipes (ingredients, method, tips).
 10. Upload notes/PDFs in `/health-docs` and search for relevant snippets.
 11. Adjust profile/preferences in User Profile (`/settings`).
+12. If logged in as admin, open `/admin` to manage email login access and permission flags.

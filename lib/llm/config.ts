@@ -41,7 +41,8 @@ export function getLlmProvider() {
   }
 
   const configuredProvider = (process.env.LLM_PROVIDER ?? "mock").toLowerCase();
-  if (configuredProvider === "openai" && process.env.OPENAI_API_KEY) {
+  const allowExternalLlm = process.env.ALLOW_EXTERNAL_LLM === "true";
+  if (allowExternalLlm && configuredProvider === "openai" && process.env.OPENAI_API_KEY) {
     cachedProvider = new OpenAiProvider(
       process.env.OPENAI_API_KEY,
       process.env.OPENAI_MODEL ?? "gpt-4o-mini",

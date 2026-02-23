@@ -45,3 +45,7 @@ next-env.d.ts
 /uploads/*
 dev.db
 dev.db-journal
+
+# local runtime artifacts
+.next-dev.log
+cookies.txt

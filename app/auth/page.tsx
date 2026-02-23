@@ -8,8 +8,8 @@ type Mode = "login" | "register";
 export default function AuthPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
-  const [email, setEmail] = useState("demo@overload.local");
-  const [password, setPassword] = useState("demo123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -32,12 +32,14 @@ export default function AuthPage() {
         }),
       });
 
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json()) as { error?: string; nextPath?: string };
       if (!response.ok) {
         throw new Error(data.error ?? "Authentication failed.");
       }
 
-      router.push("/onboarding");
+      const fallbackPath = mode === "login" ? "/calendar" : "/onboarding";
+      const nextPath = typeof data.nextPath === "string" && data.nextPath.startsWith("/") ? data.nextPath : fallbackPath;
+      router.push(nextPath);
       router.refresh();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Authentication failed.");
@@ -112,7 +114,7 @@ export default function AuthPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className="w-full rounded-md border border-slate-600 bg-slate-900/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-                minLength={6}
+                minLength={8}
                 required
               />
             </label>
@@ -124,7 +126,9 @@ export default function AuthPage() {
             >
               {loading ? "Working..." : mode === "login" ? "Sign in" : "Create account"}
             </button>
-            <p className="text-xs text-slate-400">Demo credentials: demo@overload.local / demo123</p>
+            <p className="text-xs text-slate-400">
+              Sign in with your own account credentials. The first registered account gets admin access.
+            </p>
           </form>
         </section>
       </div>

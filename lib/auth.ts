@@ -73,5 +73,17 @@ export async function requireUser() {
   if (!user) {
     redirect("/auth");
   }
+  if (!user.loginEnabled) {
+    await clearSessionCookie();
+    redirect("/auth");
+  }
+  return user;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "ADMIN" && !user.canManageUsers) {
+    redirect("/calendar");
+  }
   return user;
 }
