@@ -1,0 +1,322 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum SplitType {
+  PPL
+  UPPER_LOWER
+  FULL_BODY
+  CUSTOM
+}
+
+enum SessionStatus {
+  PLANNED
+  COMPLETED
+  SKIPPED
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  ACTIVE
+  VERY_ACTIVE
+}
+
+enum UserGoal {
+  CUT
+  BULK
+  MAINTAIN
+}
+
+enum AgentStatus {
+  SUCCESS
+  ERROR
+}
+
+model User {
+  id                    String            @id @default(cuid())
+  email                 String            @unique
+  passwordHash          String
+  name                  String?
+  sex                   String?
+  age                   Int?
+  heightCm              Float?
+  activityLevel         ActivityLevel     @default(MODERATE)
+  nutritionGoal         UserGoal          @default(MAINTAIN)
+  targetRateKgPerWeek   Float?
+  calorieTargetOverride Int?
+  workoutStreakCount    Int               @default(0)
+  workoutStreakBest     Int               @default(0)
+  workoutStreakLastDate DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  goalProfiles          GoalProfile[]
+  calendarWeeks         CalendarWeek[]
+  dayPlans              CalendarDayPlan[]
+  workoutTemplates      WorkoutTemplate[]
+  workoutSessions       WorkoutSession[]
+  painLogs              PainLog[]
+  bodyweightLogs        BodyweightLog[]
+  nutritionLogs         NutritionLog[]
+  pantryItems           PantryItem[]
+  healthDocuments       HealthDocument[]
+  agentRunLogs          AgentRunLog[]
+  weekRegenCounters     WeekRegenCounter[]
+}
+
+model GoalProfile {
+  id                String    @id @default(cuid())
+  userId            String
+  rawText           String
+  frequencyMin      Int?
+  frequencyMax      Int?
+  preferredSplit    SplitType?
+  equipment         Json?
+  sessionMinutes    Int?
+  primaryGoals      Json?
+  likedExercises    Json?
+  dislikedExercises Json?
+  injuries          Json?
+  painMentions      Json?
+  structuredGoal    Json
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+}
+
+model CalendarWeek {
+  id        String            @id @default(cuid())
+  userId    String
+  startDate DateTime
+  notes     String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayPlans  CalendarDayPlan[]
+
+  @@unique([userId, startDate])
+  @@index([userId])
+}
+
+model CalendarDayPlan {
+  id              String          @id @default(cuid())
+  userId          String
+  calendarWeekId  String
+  date            DateTime
+  dayOfWeek       Int
+  splitLabel      String?
+  focus           String?
+  durationMinutes Int?
+  isRestDay       Boolean         @default(false)
+  sessionStatus   SessionStatus   @default(PLANNED)
+  sessionPlan     Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calendarWeek    CalendarWeek    @relation(fields: [calendarWeekId], references: [id], onDelete: Cascade)
+  workoutSessions WorkoutSession[]
+
+  @@unique([calendarWeekId, dayOfWeek])
+  @@index([userId, date])
+}
+
+model WorkoutTemplate {
+  id          String          @id @default(cuid())
+  userId      String
+  name        String
+  splitType   SplitType
+  daysPerWeek Int
+  description String?
+  template    Json
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions    WorkoutSession[]
+
+  @@index([userId])
+}
+
+model WorkoutSession {
+  id                String           @id @default(cuid())
+  userId            String
+  calendarDayPlanId String?
+  workoutTemplateId String?
+  date              DateTime
+  durationMinutes   Int?
+  notes             String?
+  adherenceScore    Float?
+  fatigueScore      Int?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calendarDayPlan   CalendarDayPlan? @relation(fields: [calendarDayPlanId], references: [id], onDelete: SetNull)
+  workoutTemplate   WorkoutTemplate? @relation(fields: [workoutTemplateId], references: [id], onDelete: SetNull)
+  sessionExercises  SessionExercise[]
+  painLogs          PainLog[]
+
+  @@index([userId, date])
+}
+
+model Exercise {
+  id              String            @id @default(cuid())
+  name            String            @unique
+  muscleGroup     String
+  movementPattern String
+  equipment       String
+  isCompound      Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  sessionExercise SessionExercise[]
+  painLogs        PainLog[]
+}
+
+model SessionExercise {
+  id                String         @id @default(cuid())
+  workoutSessionId   String
+  exerciseId         String
+  sequence           Int
+  prescribedSets     Int?
+  prescribedRepRange String?
+  prescribedRpe      Float?
+  notes              String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  workoutSession     WorkoutSession @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  exercise           Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  setLogs            SetLog[]
+  painLogs           PainLog[]
+
+  @@index([workoutSessionId, sequence])
+}
+
+model SetLog {
+  id                String          @id @default(cuid())
+  sessionExerciseId String
+  setNumber         Int
+  weightKg          Float
+  reps              Int
+  rpe               Float?
+  restSeconds       Int?
+  completed         Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+  sessionExercise   SessionExercise @relation(fields: [sessionExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([sessionExerciseId, setNumber])
+}
+
+model PainLog {
+  id                  String           @id @default(cuid())
+  userId              String
+  workoutSessionId    String?
+  sessionExerciseId   String?
+  exerciseId          String?
+  location            String
+  painType            String
+  severity            Int
+  whenOccurred        String?
+  aggravatingMovement String?
+  notes               String?
+  redFlags            Json?
+  escalationGuidance  String?
+  createdAt           DateTime         @default(now())
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutSession      WorkoutSession?  @relation(fields: [workoutSessionId], references: [id], onDelete: SetNull)
+  sessionExercise     SessionExercise? @relation(fields: [sessionExerciseId], references: [id], onDelete: SetNull)
+  exercise            Exercise?        @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model BodyweightLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  weightKg  Float
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model NutritionLog {
+  id          String   @id @default(cuid())
+  userId      String
+  loggedAt    DateTime @default(now())
+  rawText     String
+  calories    Int
+  proteinG    Float
+  carbsG      Float
+  fatG        Float
+  confidence  Float
+  parsedItems Json?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+}
+
+model PantryItem {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  quantity       String?
+  caloriesPer100 Float?
+  proteinPer100  Float?
+  carbsPer100    Float?
+  fatPer100      Float?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, name])
+}
+
+model HealthDocument {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  sourceType    String
+  filePath      String?
+  extractedText String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AgentRunLog {
+  id        String      @id @default(cuid())
+  userId    String
+  agentName String
+  input     Json
+  output    Json?
+  status    AgentStatus @default(SUCCESS)
+  error     String?
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, agentName, createdAt])
+}
+
+model WeekRegenCounter {
+  id        String   @id @default(cuid())
+  userId    String
+  dateKey   String
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
+  @@index([userId, dateKey])
+}

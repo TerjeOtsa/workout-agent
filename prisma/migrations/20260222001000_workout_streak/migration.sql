@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "workoutStreakCount" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "User" ADD COLUMN "workoutStreakBest" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "User" ADD COLUMN "workoutStreakLastDate" DATETIME;
+
