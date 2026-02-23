@@ -9,7 +9,7 @@ Production-minded local-first MVP for:
 - Frontend: Next.js (App Router, TypeScript) + Tailwind CSS
 - Backend: Next.js server components, server actions, route handlers
 - DB: SQLite + Prisma ORM
-- Auth: Email/password + signed httpOnly cookie session
+- Auth: Email/password + server-side session store (hashed opaque tokens in DB) + httpOnly cookie
 - AI: Explicit multi-agent orchestration with pluggable LLM provider and mock fallback
 - Tests: Vitest
 
@@ -92,6 +92,15 @@ Single env-based config:
 - `lib/llm/config.ts`
 
 Environment variables:
+- `APP_ORIGIN` (comma-separated allowed origins for auth write routes; defaults to current host when omitted)
+- `SESSION_SECRET` (required in production)
+- `SESSION_TTL_DAYS` (default `14`)
+- `SESSION_MAX_ACTIVE` (default `5` concurrent active sessions per user)
+- `SESSION_TOUCH_INTERVAL_SECONDS` (default `300`, session last-seen update cadence)
+- `PASSWORD_BCRYPT_ROUNDS` (default `12`)
+- `AUTH_RATE_LIMIT_WINDOW_MS` (default `900000`)
+- `AUTH_RATE_LIMIT_MAX_ATTEMPTS` (default `10`)
+- `AUTH_RATE_LIMIT_BLOCK_MS` (default `900000`)
 - `AGENT_ORCHESTRATION_ENABLED` (`true` by default; set `false` for deterministic no-agent mode)
 - `LLM_PROVIDER` (`mock` or `openai`)
 - `ALLOW_EXTERNAL_LLM` (`false` by default; must be `true` before any external LLM requests are allowed)
@@ -146,6 +155,11 @@ Demo credentials:
 - Role: `ADMIN`
 - Login: enabled
 - Extra permissions: manage users, view agent logs
+
+Auth bootstrap behavior:
+- If you skip seeding and register through `/auth`, the first created account is automatically granted `ADMIN` + user-management permissions.
+- Registration requires a strong password (12+ chars, upper/lower/number/special).
+- Login/register/logout endpoints are origin-checked and rate-limited.
 
 ## Setup
 1. Install deps:
