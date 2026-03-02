@@ -1,0 +1,12 @@
+.git
+.gitignore
+.next
+node_modules
+npm-debug.log
+coverage
+dev.db
+*.db
+uploads
+.env
+.env.local
+.env.production

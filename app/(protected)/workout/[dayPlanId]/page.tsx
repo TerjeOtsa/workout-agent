@@ -2,11 +2,15 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Card } from "@/components/Card";
+import { FormPendingHint, PendingSubmitButton } from "@/components/FormActionStatus";
+import { RequestExecutionStatus } from "@/components/RequestExecutionStatus";
+import { describeRequestExecution } from "@/lib/agents/execution";
 import { agentOrchestrator } from "@/lib/agents/orchestrator";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   findWorkoutSessionForDayPlan,
+  parseSessionPlanMetadata,
   parseSessionPlan,
   startWorkoutSessionForDayPlan,
   updateDayPlanSessionPlan,
@@ -41,7 +45,10 @@ async function tuneSessionAction(formData: FormData) {
     currentExercises,
   });
 
-  await updateDayPlanSessionPlan(user.id, dayPlan.id, tuned.updatedExercises);
+  await updateDayPlanSessionPlan(user.id, dayPlan.id, tuned.updatedExercises, {
+    requestExecution: tuned.requestExecution,
+    tuningSummary: tuned.summary,
+  });
   revalidatePath(`/workout/${dayPlanId}`);
   revalidatePath("/calendar");
 }
@@ -77,80 +84,124 @@ export default async function WorkoutPlanPage({
   }
 
   const exercises = parseSessionPlan(dayPlan.sessionPlan);
+  const sessionPlanMetadata = parseSessionPlanMetadata(dayPlan.sessionPlan);
   const existingSession = await findWorkoutSessionForDayPlan(user.id, dayPlan.id);
+  const executionSummary = sessionPlanMetadata.requestExecution
+    ? describeRequestExecution(sessionPlanMetadata.requestExecution)
+    : null;
 
   return (
-    <main className="space-y-4">
+    <main className="space-y-5">
       <Card
-        title={`${dayPlan.splitLabel ?? "Session"} Plan`}
+        className="p-5 md:p-6"
+        title={dayPlan.splitLabel ?? "Session"}
         subtitle={`${dayPlan.focus ?? "Training session"} | ${dayPlan.durationMinutes ?? 45} min`}
+        titleClassName="text-2xl md:text-3xl"
+        subtitleClassName="text-base md:text-lg leading-7"
       >
-        <p className="text-sm text-slate-600">
-          Step 1: review this workout and request changes such as more leg work, less shoulder volume, or easier/harder
-          substitutions (for example: chin-up too hard, swap to band-assisted or pulldown). Step 2: when it looks right,
-          start the session.
-        </p>
+        {executionSummary ? <RequestExecutionStatus summary={executionSummary} className="mb-5" /> : null}
+        <div className="panel-soft p-5">
+          <p className="section-kicker text-[0.75rem]">How to adjust this session</p>
+          <p className="mt-3 text-base leading-7 text-soft md:text-lg">
+            Ask for more or less work, or swap something for an easier or harder version.
+          </p>
+          {sessionPlanMetadata.tuningSummary ? (
+            <p className="mt-2 text-base leading-7 text-muted">{sessionPlanMetadata.tuningSummary}</p>
+          ) : (
+            <p className="mt-2 text-base leading-7 text-muted">
+              Example: chin-ups are too hard, swap to band-assisted chin-ups or pulldowns.
+            </p>
+          )}
+        </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card title="Planned Exercises">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_380px]">
+        <Card
+          className="p-5 md:p-6"
+          title="Planned exercises"
+          subtitle="Read through the session first. Start when the list looks right."
+          titleClassName="text-2xl md:text-3xl"
+          subtitleClassName="text-base md:text-lg leading-7"
+        >
           {exercises.length > 0 ? (
-            <div className="space-y-2">
+            <div className="space-y-4">
               {exercises.map((exercise, index) => (
-                <div key={`${exercise.exerciseName}-${index}`} className="rounded-md border border-slate-200 p-3">
-                  <p className="text-sm font-semibold text-slate-900">{exercise.exerciseName}</p>
-                  <p className="text-xs text-slate-600">
-                    {exercise.prescribedSets} sets | {exercise.prescribedRepRange} @ RPE {exercise.prescribedRpe}
-                  </p>
-                  {exercise.notes ? <p className="mt-1 text-xs text-slate-500">{exercise.notes}</p> : null}
+                <div key={`${exercise.exerciseName}-${index}`} className="surface-row p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-lg font-semibold text-main md:text-xl">{exercise.exerciseName}</p>
+                      <p className="mt-2 text-base leading-7 text-soft">
+                        {exercise.prescribedSets} sets | {exercise.prescribedRepRange} | RPE {exercise.prescribedRpe}
+                      </p>
+                    </div>
+                    <span className="chip">#{index + 1}</span>
+                  </div>
+                  {exercise.notes ? <p className="mt-3 text-base leading-7 text-muted">{exercise.notes}</p> : null}
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-slate-600">No exercises in this plan yet. Ask the agent to add some.</p>
+            <p className="text-base leading-7 text-muted">No exercises in this plan yet. Ask for a few and rebuild it.</p>
           )}
         </Card>
 
         <div className="space-y-4">
-          <Card title="Refine Session">
-            <form action={tuneSessionAction} className="space-y-2">
+          <Card
+            className="p-5"
+            title="Refine session"
+            subtitle="Describe what you want to change in plain language."
+            titleClassName="text-xl md:text-2xl"
+            subtitleClassName="text-base leading-7"
+          >
+            <form action={tuneSessionAction} className="space-y-4">
               <input type="hidden" name="dayPlanId" value={dayPlan.id} />
               <textarea
                 name="instruction"
-                rows={4}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                placeholder='Example: "Chin-up is too hard, swap to band-assisted chin-up or lat pulldown"'
+                rows={5}
+                className="w-full px-4 py-4 text-base leading-7"
+                placeholder='Example: "Chin-up is too hard, swap to band-assisted chin-up or lat pulldown. Add more hamstring work."'
                 required
               />
-              <button type="submit" className="w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white">
-                Update Session
-              </button>
+              <PendingSubmitButton
+                idleLabel="Update session"
+                pendingLabel="Updating session..."
+                className="btn-secondary w-full px-4 py-3 text-base"
+              />
+              <FormPendingHint
+                pendingMessage="Reviewing your request, checking substitutions, and rebuilding the exercise list."
+                className="text-sm text-muted"
+              />
             </form>
             {existingSession ? (
-              <p className="mt-2 text-xs text-slate-600">
-                Session already started. Continue logging sets. Editing is available before session start.
+              <p className="mt-4 text-base leading-7 text-muted">
+                Session already started. Continue logging sets. Editing is only available before session start.
               </p>
             ) : null}
           </Card>
 
-          <Card title="Session Start">
+          <Card
+            className="p-5"
+            title="Ready to train?"
+            subtitle="When the list looks right, move into the guided workout screen."
+            titleClassName="text-xl md:text-2xl"
+            subtitleClassName="text-base leading-7"
+          >
             {existingSession ? (
-              <Link
-                href={`/workout/${dayPlan.id}/run`}
-                prefetch={false}
-                className="block w-full rounded-md bg-emerald-600 px-3 py-2 text-center text-sm font-semibold text-white"
-              >
-                Continue Session
+              <Link href={`/workout/${dayPlan.id}/run`} prefetch={false} className="btn-positive w-full px-4 py-3 text-base">
+                Continue session
               </Link>
             ) : (
-              <form action={startSessionAction}>
+              <form action={startSessionAction} className="space-y-3">
                 <input type="hidden" name="dayPlanId" value={dayPlan.id} />
-                <button
-                  type="submit"
-                  className="w-full rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white"
-                >
-                  Start Session
-                </button>
+                <PendingSubmitButton
+                  idleLabel="Start session"
+                  pendingLabel="Preparing session..."
+                  className="btn-positive w-full px-4 py-3 text-base"
+                />
+                <FormPendingHint
+                  pendingMessage="Setting up the session log and loading your current records."
+                  className="text-sm text-muted"
+                />
               </form>
             )}
           </Card>

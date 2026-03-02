@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Exercise } from "@prisma/client";
 import { COMMON_EXERCISES } from "@/lib/data/exercises";
 import { parseGoalText } from "@/lib/parsers/goalParser";
-import { buildWorkoutDayPlansDeterministic } from "@/lib/agents/workoutCoachAgent";
+import { buildLlmExercisePool, buildWorkoutDayPlansDeterministic } from "@/lib/agents/workoutCoachAgent";
 
 function toExerciseLibrary(seed = COMMON_EXERCISES): Exercise[] {
   const now = new Date("2026-02-22T00:00:00.000Z");
@@ -150,5 +150,67 @@ describe("workout coach deterministic planning", () => {
     const totalSets = day.exercises.reduce((sum, exercise) => sum + exercise.prescribedSets, 0);
     expect(day.exercises.length).toBeLessThanOrEqual(4);
     expect(totalSets).toBeLessThanOrEqual(10);
+  });
+
+  it("builds a focused llm exercise pool instead of sending the full library", () => {
+    const goalProfile = parseGoalText(
+      "I can train 4 days a week for 45 minutes. Home gym. I want bigger legs and less shoulder irritation.",
+    );
+    const scheduledDays = [
+      {
+        dayOfWeek: 1,
+        date: new Date("2026-02-23T00:00:00.000Z"),
+        splitLabel: "Lower",
+        focus: "Leg emphasis",
+        isRestDay: false,
+        durationMinutes: 45,
+      },
+      {
+        dayOfWeek: 2,
+        date: new Date("2026-02-24T00:00:00.000Z"),
+        splitLabel: "Upper",
+        focus: "Shoulder-safe upper",
+        isRestDay: false,
+        durationMinutes: 45,
+      },
+      {
+        dayOfWeek: 4,
+        date: new Date("2026-02-26T00:00:00.000Z"),
+        splitLabel: "Lower",
+        focus: "Posterior chain",
+        isRestDay: false,
+        durationMinutes: 45,
+      },
+      {
+        dayOfWeek: 6,
+        date: new Date("2026-02-28T00:00:00.000Z"),
+        splitLabel: "Full Body",
+        focus: "Compound work",
+        isRestDay: false,
+        durationMinutes: 45,
+      },
+    ];
+
+    const deterministicDayPlans = buildWorkoutDayPlansDeterministic({
+      goalProfile,
+      scheduledDays,
+      availableExercises: library,
+      ragSnippets: [],
+    });
+
+    const pool = buildLlmExercisePool({
+      goalProfile,
+      scheduledDays,
+      candidateExercises: library,
+      deterministicDayPlans,
+    });
+
+    const deterministicNames = new Set(
+      deterministicDayPlans.flatMap((day) => day.exercises.map((exercise) => exercise.exerciseName)),
+    );
+
+    expect(pool.length).toBeLessThan(library.length);
+    expect(pool.length).toBeLessThanOrEqual(28);
+    expect(Array.from(deterministicNames).every((name) => pool.some((exercise) => exercise.name === name))).toBe(true);
   });
 });

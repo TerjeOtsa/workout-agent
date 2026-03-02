@@ -1,12 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { Card } from "@/components/Card";
+import { ExerciseProgressExplorer, type ExerciseProgressEntry } from "@/components/ExerciseProgressExplorer";
 import { GlossaryFab, type GlossaryEntry } from "@/components/GlossaryFab";
 import { agentOrchestrator } from "@/lib/agents/orchestrator";
 import { requireUser } from "@/lib/auth";
 import { computeWeeklyVolume } from "@/lib/overload/e1rm";
 import { prisma } from "@/lib/prisma";
 import { cn, formatDate } from "@/lib/utils";
-import { getExerciseE1rmTrend } from "@/lib/workouts/sessionService";
 
 async function logBodyweightAction(formData: FormData) {
   "use server";
@@ -53,17 +53,34 @@ function getActionLabel(action: string) {
 }
 
 function getActionClass(action: string) {
-  if (action === "increase") return "bg-emerald-100 text-emerald-800";
-  if (action === "hold") return "bg-slate-200 text-slate-800";
-  if (action === "decrease") return "bg-amber-100 text-amber-800";
-  if (action === "deload") return "bg-rose-100 text-rose-800";
-  return "bg-slate-200 text-slate-800";
+  if (action === "increase") return "bg-emerald-400/18 text-emerald-100";
+  if (action === "hold") return "bg-white/10 text-soft";
+  if (action === "decrease") return "bg-amber-400/18 text-amber-100";
+  if (action === "deload") return "bg-rose-400/18 text-rose-100";
+  return "bg-white/10 text-soft";
 }
 
 function getConfidenceClass(confidenceBand: "low" | "medium" | "high") {
-  if (confidenceBand === "high") return "bg-emerald-100 text-emerald-800";
-  if (confidenceBand === "medium") return "bg-amber-100 text-amber-800";
-  return "bg-rose-100 text-rose-800";
+  if (confidenceBand === "high") return "bg-emerald-400/18 text-emerald-100";
+  if (confidenceBand === "medium") return "bg-amber-400/18 text-amber-100";
+  return "bg-rose-400/18 text-rose-100";
+}
+
+function mapMuscleGroupToBodyPart(muscleGroup: string) {
+  if (muscleGroup === "chest") return "chest" as const;
+  if (muscleGroup === "back") return "back" as const;
+  if (muscleGroup === "shoulders") return "shoulders" as const;
+  if (muscleGroup === "biceps" || muscleGroup === "triceps" || muscleGroup === "forearms") return "arms" as const;
+  if (
+    muscleGroup === "legs" ||
+    muscleGroup === "hamstrings" ||
+    muscleGroup === "glutes" ||
+    muscleGroup === "calves" ||
+    muscleGroup === "posterior_chain"
+  ) {
+    return "legs" as const;
+  }
+  return null;
 }
 
 const glossaryEntries: GlossaryEntry[] = [
@@ -89,7 +106,7 @@ const glossaryEntries: GlossaryEntry[] = [
   },
   {
     term: "e1RM",
-    meaning: "Estimated one-rep max from your working sets (not a true max test).",
+    meaning: "Estimated one-rep max from your working sets, not a true max test.",
     whyItMatters: "It shows strength trend over time without needing maximal attempts.",
   },
   {
@@ -116,10 +133,9 @@ const glossaryEntries: GlossaryEntry[] = [
 
 export default async function ProgressPage() {
   const user = await requireUser();
-  const [overload, analytics, e1rmTrend, bodyweightLogs, setLogs] = await Promise.all([
+  const [overload, analytics, bodyweightLogs, recentSetLogs, progressSetLogs] = await Promise.all([
     agentOrchestrator.runProgressiveOverload(user.id),
     agentOrchestrator.runAnalytics(user.id),
-    getExerciseE1rmTrend(user.id),
     prisma.bodyweightLog.findMany({
       where: { userId: user.id },
       orderBy: { date: "desc" },
@@ -137,16 +153,51 @@ export default async function ProgressPage() {
         sessionExercise: {
           include: {
             exercise: true,
+            workoutSession: {
+              select: {
+                id: true,
+                date: true,
+              },
+            },
           },
         },
       },
       orderBy: { createdAt: "desc" },
       take: 120,
     }),
+    prisma.setLog.findMany({
+      where: {
+        sessionExercise: {
+          workoutSession: {
+            userId: user.id,
+          },
+        },
+      },
+      include: {
+        sessionExercise: {
+          include: {
+            exercise: true,
+            workoutSession: {
+              select: {
+                id: true,
+                date: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        sessionExercise: {
+          workoutSession: {
+            date: "asc",
+          },
+        },
+      },
+    }),
   ]);
 
   const weeklyVolumeByMuscle = computeWeeklyVolume(
-    setLogs.map((setLog) => ({
+    recentSetLogs.map((setLog) => ({
       muscleGroup: setLog.sessionExercise.exercise.muscleGroup,
       weightKg: setLog.weightKg,
       reps: setLog.reps,
@@ -157,44 +208,71 @@ export default async function ProgressPage() {
   const volumeEntries = Object.entries(weeklyVolumeByMuscle).sort((a, b) => b[1] - a[1]);
   const maxVolume = volumeEntries[0]?.[1] ?? 1;
 
-  const trendByExercise = new Map<
+  const exerciseProgressMap = new Map<
     string,
     {
-      first: number;
-      latest: number;
-      latestDate: Date;
-      latestVolume: number;
+      exerciseName: string;
+      bodyPart: NonNullable<ReturnType<typeof mapMuscleGroupToBodyPart>>;
+      sessions: Map<string, { date: Date; weightKg: number }>;
     }
   >();
-  for (const point of e1rmTrend) {
-    const existing = trendByExercise.get(point.exerciseName);
-    if (!existing) {
-      trendByExercise.set(point.exerciseName, {
-        first: point.e1rm,
-        latest: point.e1rm,
-        latestDate: point.date,
-        latestVolume: point.volume,
-      });
+
+  for (const setLog of progressSetLogs) {
+    const exercise = setLog.sessionExercise.exercise;
+    const bodyPart = mapMuscleGroupToBodyPart(exercise.muscleGroup);
+    if (!bodyPart) {
       continue;
     }
-    trendByExercise.set(point.exerciseName, {
-      first: existing.first,
-      latest: point.e1rm,
-      latestDate: point.date,
-      latestVolume: point.volume,
-    });
+
+    const session = setLog.sessionExercise.workoutSession;
+    const entry =
+      exerciseProgressMap.get(exercise.name) ??
+      {
+        exerciseName: exercise.name,
+        bodyPart,
+        sessions: new Map<string, { date: Date; weightKg: number }>(),
+      };
+
+    const current = entry.sessions.get(session.id);
+    if (!current || setLog.weightKg > current.weightKg) {
+      entry.sessions.set(session.id, {
+        date: session.date,
+        weightKg: setLog.weightKg,
+      });
+    }
+
+    exerciseProgressMap.set(exercise.name, entry);
   }
 
-  const exerciseSummaries = Array.from(trendByExercise.entries())
-    .map(([exerciseName, summary]) => ({
-      exerciseName,
-      latestE1rm: summary.latest,
-      deltaE1rm: summary.latest - summary.first,
-      latestDate: summary.latestDate,
-      latestVolume: summary.latestVolume,
-    }))
-    .sort((a, b) => b.latestDate.getTime() - a.latestDate.getTime())
-    .slice(0, 10);
+  const exerciseProgressEntries: ExerciseProgressEntry[] = Array.from(exerciseProgressMap.values())
+    .map((entry) => {
+      const points = Array.from(entry.sessions.values())
+        .sort((a, b) => a.date.getTime() - b.date.getTime())
+        .map((point) => ({
+          dateIso: point.date.toISOString(),
+          dateLabel: formatDate(point.date),
+          weightKg: point.weightKg,
+        }));
+
+      const latestPoint = points[points.length - 1];
+
+      return {
+        exerciseName: entry.exerciseName,
+        bodyPart: entry.bodyPart,
+        sessionCount: points.length,
+        latestDateIso: latestPoint.dateIso,
+        latestDateLabel: latestPoint.dateLabel,
+        latestWeightKg: latestPoint.weightKg,
+        bestWeightKg: Math.max(...points.map((point) => point.weightKg)),
+        points,
+      };
+    })
+    .sort((a, b) => {
+      if (b.sessionCount !== a.sessionCount) {
+        return b.sessionCount - a.sessionCount;
+      }
+      return new Date(b.latestDateIso).getTime() - new Date(a.latestDateIso).getTime();
+    });
 
   const priorities: string[] = [];
   if (adherencePercent < 70) {
@@ -220,124 +298,119 @@ export default async function ProgressPage() {
 
   return (
     <main className="space-y-4 pb-16">
-      <Card
-        title="Progress Dashboard"
-        subtitle="Simple view: check signals, follow next-week targets, and use trends to decide if training is working."
-      >
-        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-          {priorities.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+      <Card title="Progress" subtitle="Use this page to see whether training is working and what next week should look like.">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.45fr)_300px]">
+          <div className="panel-soft p-4">
+            <p className="section-kicker">Current focus</p>
+            <ul className="mt-2 space-y-2 text-sm leading-6 text-soft">
+              {priorities.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="panel-soft p-4">
+            <p className="section-kicker">How to read this page</p>
+            <p className="mt-2 text-sm leading-6 text-soft">
+              Start with the four headline signals. Then check next-week targets. Use the glossary button if any term is unfamiliar.
+            </p>
+          </div>
+        </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card title="Adherence">
-          <p className="text-2xl font-semibold text-slate-900">{adherencePercent}%</p>
-          <p className="text-sm font-medium text-slate-700">{getAdherenceStatus(adherencePercent)}</p>
-          <p className="text-xs text-slate-600">Higher adherence usually means more predictable progress.</p>
+          <p className="text-3xl font-semibold text-main">{adherencePercent}%</p>
+          <p className="mt-2 text-sm font-medium text-soft">{getAdherenceStatus(adherencePercent)}</p>
+          <p className="mt-1 text-sm leading-6 text-muted">Higher adherence makes progress much easier to predict.</p>
         </Card>
-        <Card title="Fatigue Signal">
-          <p className="text-2xl font-semibold text-slate-900">{analytics.fatigueTrend.toFixed(1)}</p>
-          <p className="text-sm font-medium text-slate-700">{getFatigueStatus(analytics.fatigueTrend)}</p>
-          <p className="text-xs text-slate-600">If this rises too much, use deloads and lighter progressions.</p>
+        <Card title="Fatigue signal">
+          <p className="text-3xl font-semibold text-main">{analytics.fatigueTrend.toFixed(1)}</p>
+          <p className="mt-2 text-sm font-medium text-soft">{getFatigueStatus(analytics.fatigueTrend)}</p>
+          <p className="mt-1 text-sm leading-6 text-muted">If this keeps rising, weekly load should become more conservative.</p>
         </Card>
-        <Card title="Bodyweight Delta">
-          <p className="text-2xl font-semibold text-slate-900">{analytics.bodyweightDelta.toFixed(1)} kg</p>
-          <p className="text-sm font-medium text-slate-700">{getBodyweightStatus(analytics.bodyweightDelta)}</p>
-          <p className="text-xs text-slate-600">Match this trend with your goal: cut, maintain, or gain.</p>
+        <Card title="Bodyweight delta">
+          <p className="text-3xl font-semibold text-main">{analytics.bodyweightDelta.toFixed(1)} kg</p>
+          <p className="mt-2 text-sm font-medium text-soft">{getBodyweightStatus(analytics.bodyweightDelta)}</p>
+          <p className="mt-1 text-sm leading-6 text-muted">Use this to check whether nutrition is supporting your goal direction.</p>
         </Card>
-        <Card title="Workout Streak">
-          <p className="text-2xl font-semibold text-slate-900">{user.workoutStreakCount}</p>
-          <p className="text-sm font-medium text-slate-700">Best {user.workoutStreakBest}</p>
-          <p className="text-xs text-slate-600">Increments when you finish a workout session.</p>
+        <Card title="Workout streak">
+          <p className="text-3xl font-semibold text-main">{user.workoutStreakCount}</p>
+          <p className="mt-2 text-sm font-medium text-soft">Best {user.workoutStreakBest}</p>
+          <p className="mt-1 text-sm leading-6 text-muted">Increments when you finish a full workout session.</p>
         </Card>
       </div>
 
-      <Card title="Next Week Targets" subtitle="These are your recommended changes for the next training week.">
-        {overload.readinessMessage ? (
-          <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-            {overload.readinessMessage}
-          </div>
-        ) : null}
-        <div className="mb-3 rounded-md bg-slate-100 p-2 text-xs text-slate-700">
-          <p>
-            Add load = increase weight modestly. Hold = repeat current load. Reduce = small reduction. Deload =
-            planned easier week to recover.
-          </p>
+      <Card title="Next week targets" subtitle="These are the recommended changes for your next training week.">
+        {overload.readinessMessage ? <div className="callout-warning mb-3 text-sm">{overload.readinessMessage}</div> : null}
+        <div className="panel-soft mb-3 p-3 text-sm leading-6 text-soft">
+          Add load = modest increase. Hold = repeat current loading. Reduce = small step back. Deload = planned easier week.
         </div>
         {lowConfidenceQuestions.length > 0 ? (
-          <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
-              More Context Needed Before Progressing
-            </p>
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-amber-900">
+          <div className="callout-warning mb-3">
+            <p className="text-xs font-semibold uppercase tracking-wide">More context needed</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
               {lowConfidenceQuestions.map((question) => (
                 <li key={question}>{question}</li>
               ))}
             </ul>
           </div>
         ) : null}
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="text-left text-slate-700">
+
+        <div className="table-shell">
+          <table className="text-sm">
+            <thead className="text-left">
               <tr>
-                <th className="px-2 py-1">Exercise</th>
-                <th className="px-2 py-1">Current Top Load</th>
-                <th className="px-2 py-1">Next Week Target</th>
-                <th className="px-2 py-1">Coach Decision</th>
-                <th className="px-2 py-1">Confidence</th>
-                <th className="px-2 py-1">Why</th>
+                <th className="px-3 py-2">Exercise</th>
+                <th className="px-3 py-2">Current</th>
+                <th className="px-3 py-2">Next week</th>
+                <th className="px-3 py-2">Decision</th>
+                <th className="px-3 py-2">Confidence</th>
+                <th className="px-3 py-2">Reason</th>
               </tr>
             </thead>
             <tbody>
               {overload.recommendations.length > 0 ? (
                 overload.recommendations.map((rec) => (
-                  <tr key={rec.exerciseName} className="border-t border-slate-200">
-                    <td className="px-2 py-2 font-medium text-slate-900">{rec.exerciseName}</td>
-                    <td className="px-2 py-2 text-slate-800">{rec.currentLoadKg.toFixed(1)} kg</td>
-                    <td className="px-2 py-2 text-slate-800">
-                      {rec.nextLoadKg.toFixed(1)} kg and {rec.nextSets} sets
+                  <tr key={rec.exerciseName}>
+                    <td className="px-3 py-3 font-medium text-main">{rec.exerciseName}</td>
+                    <td className="px-3 py-3 text-soft">{rec.currentLoadKg.toFixed(1)} kg</td>
+                    <td className="px-3 py-3 text-soft">
+                      {rec.nextLoadKg.toFixed(1)} kg | {rec.nextSets} sets
                     </td>
-                    <td className="px-2 py-2">
-                      <span
-                        className={cn(
-                          "inline-flex rounded-full px-2 py-1 text-xs font-semibold",
-                          getActionClass(rec.action),
-                        )}
-                      >
+                    <td className="px-3 py-3">
+                      <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", getActionClass(rec.action))}>
                         {getActionLabel(rec.action)}
                       </span>
                     </td>
-                    <td className="px-2 py-2">
-                      <div className="space-y-1">
+                    <td className="px-3 py-3">
+                      <div className="space-y-2">
                         <span
                           className={cn(
-                            "inline-flex rounded-full px-2 py-1 text-[11px] font-semibold capitalize",
+                            "inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize",
                             getConfidenceClass(rec.confidenceBand),
                           )}
                         >
                           {rec.confidenceBand} {Math.round(rec.confidenceScore * 100)}%
                         </span>
-                        <div className="h-2 w-24 rounded bg-slate-200">
+                        <div className="h-2 w-24 rounded-full bg-white/10">
                           <div
                             className={cn(
-                              "h-2 rounded",
+                              "h-2 rounded-full",
                               rec.confidenceBand === "high"
-                                ? "bg-emerald-600"
+                                ? "bg-emerald-400"
                                 : rec.confidenceBand === "medium"
-                                  ? "bg-amber-500"
-                                  : "bg-rose-500",
+                                  ? "bg-amber-400"
+                                  : "bg-rose-400",
                             )}
                             style={{ width: `${Math.min(100, Math.max(6, Math.round(rec.confidenceScore * 100)))}%` }}
                           />
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-xs text-slate-700">
+                    <td className="px-3 py-3 text-xs leading-6 text-muted">
                       <p>{rec.reason}</p>
                       {rec.confidenceBand === "low" && rec.clarifyingQuestions && rec.clarifyingQuestions.length > 0 ? (
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-amber-900">
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] text-amber-100">
                           {rec.clarifyingQuestions.map((question) => (
                             <li key={`${rec.exerciseName}-${question}`}>{question}</li>
                           ))}
@@ -348,7 +421,7 @@ export default async function ProgressPage() {
                 ))
               ) : (
                 <tr>
-                  <td className="px-2 py-2 text-slate-600" colSpan={6}>
+                  <td className="px-3 py-3 text-muted" colSpan={6}>
                     {overload.readinessMessage ?? "No recommendation data yet. Log a few sessions with sets and RPE first."}
                   </td>
                 </tr>
@@ -358,80 +431,74 @@ export default async function ProgressPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Strength Trend (e1RM)" subtitle="Latest estimate per exercise and how it changed from your first logged value.">
-          <div className="space-y-2">
-            {exerciseSummaries.length > 0 ? (
-              exerciseSummaries.map((item) => (
-                <div key={item.exerciseName} className="rounded-md border border-slate-200 p-2">
-                  <p className="text-sm font-medium text-slate-900">{item.exerciseName}</p>
-                  <p className="text-xs text-slate-700">
-                    Latest: {item.latestE1rm.toFixed(1)} kg | Change: {item.deltaE1rm >= 0 ? "+" : ""}
-                    {item.deltaE1rm.toFixed(1)} kg | Last update: {formatDate(item.latestDate)}
-                  </p>
-                  <p className="text-xs text-slate-600">Latest session volume: {item.latestVolume.toFixed(0)}</p>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-slate-600">No e1RM trend yet. Start logging working sets.</p>
-            )}
+      <Card
+        title="Exercise progress"
+        subtitle="Pick a body part, then pick an exercise. The chart shows the heaviest set you logged in each session."
+        titleClassName="text-xl md:text-2xl"
+        subtitleClassName="text-base"
+      >
+        <ExerciseProgressExplorer entries={exerciseProgressEntries} />
+      </Card>
+
+      <Card title="Bodyweight and volume" subtitle="Track bodyweight regularly and monitor where your weekly work is going.">
+        <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+          <div>
+            <form action={logBodyweightAction} className="mb-4 flex flex-col gap-2">
+              <input
+                type="number"
+                step="0.1"
+                min={1}
+                name="weightKg"
+                placeholder="Log bodyweight (kg)"
+                className="w-full px-3 py-3 text-sm"
+                required
+              />
+              <button type="submit" className="btn-primary whitespace-nowrap">
+                Save
+              </button>
+            </form>
+
+            <div>
+              <p className="section-kicker">Recent bodyweight</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {bodyweightLogs.slice(0, 8).map((log) => (
+                  <li key={log.id} className="surface-row flex items-center justify-between px-3 py-2">
+                    <span className="text-soft">{formatDate(log.date)}</span>
+                    <span className="text-main">{log.weightKg.toFixed(1)} kg</span>
+                  </li>
+                ))}
+                {bodyweightLogs.length === 0 ? <li className="text-sm text-muted">No bodyweight logs yet.</li> : null}
+              </ul>
+            </div>
           </div>
-        </Card>
 
-        <Card title="Bodyweight and Training Volume" subtitle="Track bodyweight regularly and monitor where your weekly work is going.">
-          <form action={logBodyweightAction} className="mb-3 flex gap-2">
-            <input
-              type="number"
-              step="0.1"
-              min={1}
-              name="weightKg"
-              placeholder="Log bodyweight (kg)"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              required
-            />
-            <button type="submit" className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
-              Save
-            </button>
-          </form>
-
-          <div className="space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-600">Weekly Volume by Muscle</p>
-            {volumeEntries.length > 0 ? (
-              volumeEntries.map(([muscle, volume]) => (
-                <div key={muscle}>
-                  <div className="mb-1 flex items-center justify-between text-xs text-slate-700">
-                    <span className="capitalize">{muscle.replaceAll("_", " ")}</span>
-                    <span>{volume.toFixed(0)}</span>
+          <div>
+            <p className="section-kicker">Weekly volume by muscle</p>
+            <div className="mt-3 space-y-3">
+              {volumeEntries.length > 0 ? (
+                volumeEntries.map(([muscle, volume]) => (
+                  <div key={muscle}>
+                    <div className="mb-1 flex items-center justify-between text-xs text-soft">
+                      <span className="capitalize">{muscle.replaceAll("_", " ")}</span>
+                      <span>{volume.toFixed(0)}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10">
+                      <div
+                        className="h-2 rounded-full bg-teal-400"
+                        style={{
+                          width: `${Math.min(100, (volume / maxVolume) * 100)}%`,
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 rounded bg-slate-200">
-                    <div
-                      className="h-2 rounded bg-teal-700"
-                      style={{
-                        width: `${Math.min(100, (volume / maxVolume) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-slate-600">No volume data yet.</p>
-            )}
+                ))
+              ) : (
+                <p className="text-sm text-muted">No volume data yet.</p>
+              )}
+            </div>
           </div>
-
-          <div className="mt-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-600">Recent Bodyweight Logs</p>
-            <ul className="mt-2 space-y-1 text-sm text-slate-800">
-              {bodyweightLogs.slice(0, 8).map((log) => (
-                <li key={log.id} className="flex justify-between border-b border-slate-200 py-1">
-                  <span>{formatDate(log.date)}</span>
-                  <span>{log.weightKg.toFixed(1)} kg</span>
-                </li>
-              ))}
-              {bodyweightLogs.length === 0 ? <li className="text-slate-600">No bodyweight logs yet.</li> : null}
-            </ul>
-          </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       <GlossaryFab entries={glossaryEntries} />
     </main>

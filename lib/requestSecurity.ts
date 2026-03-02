@@ -34,3 +34,19 @@ export function isTrustedOrigin(request: Request) {
   const candidates = [`https://${host}`, `http://${host}`];
   return candidates.includes(origin);
 }
+
+export function getPreferredAppOrigin(request: Request) {
+  const allowedOrigins = getAllowedOrigins();
+  if (allowedOrigins.length > 0) {
+    return allowedOrigins[0];
+  }
+
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (host) {
+    const protocol = forwardedProto?.split(",")[0]?.trim() || "http";
+    return `${protocol}://${host}`;
+  }
+
+  return new URL(request.url).origin;
+}

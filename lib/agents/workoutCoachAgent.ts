@@ -1,9 +1,10 @@
 import type { Exercise } from "@prisma/client";
 import { z } from "zod";
 import { BaseAgent } from "@/lib/agents/base";
+import { deterministicExecution } from "@/lib/agents/execution";
 import type { WorkoutCoachAgentInput, WorkoutCoachAgentOutput } from "@/lib/agents/contracts";
 import { shouldUseLlmRefinement } from "@/lib/agents/runtime";
-import { generateStructuredOutput } from "@/lib/llm/structured";
+import { generateStructuredOutputWithTrace } from "@/lib/llm/structured";
 
 type GoalProfile = WorkoutCoachAgentInput["goalProfile"];
 type ScheduledDay = WorkoutCoachAgentInput["scheduledDays"][number];
@@ -30,6 +31,8 @@ const FOCUS_MUSCLE_MAP: Record<string, string[]> = {
   arms: ["biceps", "triceps", "forearms"],
   core: ["core"],
 };
+
+const MAX_LLM_EXERCISES = 22;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -153,6 +156,13 @@ function removeDisliked(exercises: Exercise[], dislikedExercises: string[]) {
   return exercises.filter(
     (exercise) =>
       !normalizedDisliked.some((disliked) => exercise.name.toLowerCase().includes(disliked) || disliked.includes(exercise.name.toLowerCase())),
+  );
+}
+
+function buildCandidateExerciseLibrary(goalProfile: GoalProfile, availableExercises: Exercise[]) {
+  return removeDisliked(
+    applyEquipmentConstraints(availableExercises, goalProfile.equipment),
+    goalProfile.dislikedExercises,
   );
 }
 
@@ -671,11 +681,146 @@ function sanitizeLlmDayPlans(
   });
 }
 
+function addExerciseToPool(pool: Exercise[], seen: Set<string>, exercise: Exercise | null | undefined) {
+  if (!exercise) {
+    return;
+  }
+  const key = exercise.name.toLowerCase();
+  if (seen.has(key)) {
+    return;
+  }
+  seen.add(key);
+  pool.push(exercise);
+}
+
+function scoreExerciseForWeek(input: {
+  exercise: Exercise;
+  scheduledDays: ScheduledDay[];
+  goalProfile: GoalProfile;
+}) {
+  const { exercise, scheduledDays, goalProfile } = input;
+  let score = exercisePreferenceScore(exercise.name, goalProfile.likedExercises) * 0.3;
+
+  for (const focusArea of goalProfile.focusAreas) {
+    const mapped = FOCUS_MUSCLE_MAP[focusArea] ?? [];
+    if (mapped.includes(exercise.muscleGroup)) {
+      score += 8;
+    }
+  }
+
+  if (exercise.isCompound) {
+    score += 1.5;
+  }
+
+  for (const day of scheduledDays) {
+    if (day.isRestDay) {
+      continue;
+    }
+    const slots = splitBlueprint(day.splitLabel, goalProfile.focusAreas, day.durationMinutes);
+    for (const slot of slots) {
+      if (slot.primaryPatterns.includes(exercise.movementPattern)) {
+        score += 6;
+      } else if (slot.fallbackPatterns.includes(exercise.movementPattern)) {
+        score += 3;
+      } else if (FALLBACK_PATTERNS.includes(exercise.movementPattern)) {
+        score += 1;
+      }
+
+      if (slot.preferredMuscles?.includes(exercise.muscleGroup)) {
+        score += 4;
+      }
+      if (slot.requireCompound && exercise.isCompound) {
+        score += 1;
+      }
+    }
+  }
+
+  return score;
+}
+
+export function buildLlmExercisePool(input: {
+  goalProfile: GoalProfile;
+  scheduledDays: ScheduledDay[];
+  candidateExercises: Exercise[];
+  deterministicDayPlans: WorkoutCoachAgentOutput["dayPlans"];
+}) {
+  const { goalProfile, scheduledDays, candidateExercises, deterministicDayPlans } = input;
+  const byName = new Map(candidateExercises.map((exercise) => [exercise.name.toLowerCase(), exercise]));
+  const pool: Exercise[] = [];
+  const seen = new Set<string>();
+
+  const deterministicExercises = deterministicDayPlans.flatMap((dayPlan) => dayPlan.exercises);
+  for (const planned of deterministicExercises) {
+    addExerciseToPool(pool, seen, byName.get(planned.exerciseName.toLowerCase()));
+  }
+
+  const scoredExercises = candidateExercises
+    .map((exercise) => ({
+      exercise,
+      score: scoreExerciseForWeek({
+        exercise,
+        scheduledDays,
+        goalProfile,
+      }),
+    }))
+    .sort((left, right) => right.score - left.score || left.exercise.name.localeCompare(right.exercise.name));
+
+  for (const planned of deterministicExercises) {
+    const current = byName.get(planned.exerciseName.toLowerCase());
+    if (!current) {
+      continue;
+    }
+
+    const alternatives = scoredExercises
+      .filter(({ exercise }) => exercise.name !== current.name)
+      .filter(
+        ({ exercise }) =>
+          exercise.movementPattern === current.movementPattern || exercise.muscleGroup === current.muscleGroup,
+      )
+      .slice(0, 1);
+
+    for (const alternative of alternatives) {
+      addExerciseToPool(pool, seen, alternative.exercise);
+      if (pool.length >= MAX_LLM_EXERCISES) {
+        return pool;
+      }
+    }
+  }
+
+  for (const { exercise } of scoredExercises) {
+    addExerciseToPool(pool, seen, exercise);
+    if (pool.length >= MAX_LLM_EXERCISES) {
+      break;
+    }
+  }
+
+  return pool;
+}
+
+function serializeLlmExerciseLibrary(exercises: Exercise[]) {
+  return exercises.map((exercise) => ({
+    name: exercise.name,
+    movementPattern: exercise.movementPattern,
+    muscleGroup: exercise.muscleGroup,
+    equipment: exercise.equipment,
+    isCompound: exercise.isCompound,
+  }));
+}
+
+function serializeWorkoutDraft(dayPlans: WorkoutCoachAgentOutput["dayPlans"]) {
+  return dayPlans.map((dayPlan) => ({
+    dayOfWeek: dayPlan.dayOfWeek,
+    exercises: dayPlan.exercises.map((exercise) => ({
+      exerciseName: exercise.exerciseName,
+      prescribedSets: exercise.prescribedSets,
+      prescribedRepRange: exercise.prescribedRepRange,
+      prescribedRpe: exercise.prescribedRpe,
+    })),
+  }));
+}
+
 export function buildWorkoutDayPlansDeterministic(input: WorkoutCoachAgentInput) {
-  const candidateExercises = removeDisliked(
-    applyEquipmentConstraints(input.availableExercises, input.goalProfile.equipment),
-    input.goalProfile.dislikedExercises,
-  );
+  const candidateExercises = buildCandidateExerciseLibrary(input.goalProfile, input.availableExercises);
 
   return input.scheduledDays
     .filter((day) => !day.isRestDay)
@@ -696,12 +841,33 @@ export class WorkoutCoachAgent extends BaseAgent<WorkoutCoachAgentInput, Workout
   }
 
   async execute(_userId: string, input: WorkoutCoachAgentInput): Promise<WorkoutCoachAgentOutput> {
-    const deterministicDayPlans = buildWorkoutDayPlansDeterministic(input);
+    const candidateExercises = buildCandidateExerciseLibrary(input.goalProfile, input.availableExercises);
+    const deterministicDayPlans = input.scheduledDays
+      .filter((day) => !day.isRestDay)
+      .map((day) => ({
+        dayOfWeek: day.dayOfWeek,
+        exercises: buildDayPlan({
+          day,
+          allExercises: candidateExercises,
+          goalProfile: input.goalProfile,
+          ragSnippets: input.ragSnippets,
+        }),
+      }));
     if (!shouldUseLlmRefinement()) {
-      return { dayPlans: deterministicDayPlans };
+      return {
+        dayPlans: deterministicDayPlans,
+        requestExecution: deterministicExecution(),
+      };
     }
 
-    const llmPlan = await generateStructuredOutput({
+    const llmExercisePool = buildLlmExercisePool({
+      goalProfile: input.goalProfile,
+      scheduledDays: input.scheduledDays,
+      candidateExercises,
+      deterministicDayPlans,
+    });
+
+    const llmPlan = await generateStructuredOutputWithTrace({
       promptFileName: "workout-coach-agent.md",
       userPrompt: [
         "Return JSON only.",
@@ -711,25 +877,31 @@ export class WorkoutCoachAgent extends BaseAgent<WorkoutCoachAgentInput, Workout
           splitLabel: day.splitLabel,
           durationMinutes: day.durationMinutes,
         })))}`,
-        `Exercise library: ${JSON.stringify(input.availableExercises.map((exercise) => ({
-          name: exercise.name,
-          movementPattern: exercise.movementPattern,
-          muscleGroup: exercise.muscleGroup,
-          equipment: exercise.equipment,
-          isCompound: exercise.isCompound,
-        })))}`,
-        `Deterministic draft: ${JSON.stringify(deterministicDayPlans)}`,
+        `Filtered exercise library: ${JSON.stringify(serializeLlmExerciseLibrary(llmExercisePool))}`,
+        `Deterministic draft: ${JSON.stringify(serializeWorkoutDraft(deterministicDayPlans))}`,
+        "Keep the plan close to the deterministic draft size and omit notes unless they are truly needed.",
         "Return shape: { dayPlans: [{ dayOfWeek, exercises: [{ exerciseName, prescribedSets, prescribedRepRange, prescribedRpe, notes? }] }] }",
       ].join("\n"),
       schema: llmWorkoutSchema,
+      temperature: 0.1,
+      maxOutputTokens: 1400,
     });
 
-    if (!llmPlan) {
-      return { dayPlans: deterministicDayPlans };
+    if (!llmPlan.data) {
+      return {
+        dayPlans: deterministicDayPlans,
+        requestExecution: llmPlan.requestExecution,
+      };
     }
 
     return {
-      dayPlans: sanitizeLlmDayPlans(llmPlan.dayPlans, deterministicDayPlans, input.availableExercises, input),
+      dayPlans: sanitizeLlmDayPlans(
+        llmPlan.data.dayPlans,
+        deterministicDayPlans,
+        input.availableExercises,
+        input,
+      ),
+      requestExecution: llmPlan.requestExecution,
     };
   }
 }

@@ -170,4 +170,27 @@ describe("OpenAiProvider resilience", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("reports a clear timeout message", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      const signal = init?.signal as AbortSignal;
+      await new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")));
+      });
+      return jsonResponse({});
+    });
+
+    const provider = new OpenAiProvider("test-key", "gpt-4o-mini", {
+      fetchFn: fetchMock,
+      timeoutMs: 10,
+      maxRetries: 0,
+    });
+
+    await expect(
+      provider.generate({
+        systemPrompt: "system",
+        userPrompt: "user",
+      }),
+    ).rejects.toThrow("timed out after 10 ms");
+  });
 });

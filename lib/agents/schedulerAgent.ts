@@ -1,9 +1,10 @@
 import { addDays } from "date-fns";
 import { z } from "zod";
 import { BaseAgent } from "@/lib/agents/base";
+import { deterministicExecution } from "@/lib/agents/execution";
 import type { SchedulerAgentInput, SchedulerAgentOutput } from "@/lib/agents/contracts";
 import { shouldUseLlmRefinement } from "@/lib/agents/runtime";
-import { generateStructuredOutput } from "@/lib/llm/structured";
+import { generateStructuredOutputWithTrace } from "@/lib/llm/structured";
 
 type GoalProfile = SchedulerAgentInput["goalProfile"];
 
@@ -181,10 +182,13 @@ export class SchedulerAgent extends BaseAgent<SchedulerAgentInput, SchedulerAgen
   async execute(_userId: string, input: SchedulerAgentInput): Promise<SchedulerAgentOutput> {
     const deterministicDays = buildWeekSchedule(input);
     if (!shouldUseLlmRefinement()) {
-      return { days: deterministicDays };
+      return {
+        days: deterministicDays,
+        requestExecution: deterministicExecution(),
+      };
     }
 
-    const llmWeek = await generateStructuredOutput({
+    const llmWeek = await generateStructuredOutputWithTrace({
       promptFileName: "scheduler-agent.md",
       userPrompt: [
         "Return JSON only.",
@@ -201,12 +205,16 @@ export class SchedulerAgent extends BaseAgent<SchedulerAgentInput, SchedulerAgen
       schema: llmWeekSchema,
     });
 
-    if (!llmWeek) {
-      return { days: deterministicDays };
+    if (!llmWeek.data) {
+      return {
+        days: deterministicDays,
+        requestExecution: llmWeek.requestExecution,
+      };
     }
 
     return {
-      days: sanitizeLlmWeek(llmWeek.days, deterministicDays),
+      days: sanitizeLlmWeek(llmWeek.data.days, deterministicDays),
+      requestExecution: llmWeek.requestExecution,
     };
   }
 }

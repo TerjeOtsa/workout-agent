@@ -1,0 +1,508 @@
+2026-03-01 20:22:55.578 CET [29336] LOG:  starting PostgreSQL 18.1 on x86_64-windows, compiled by msvc-19.44.35219, 64-bit
+2026-03-01 20:22:55.582 CET [29336] LOG:  listening on IPv6 address "::1", port 5433
+2026-03-01 20:22:55.582 CET [29336] LOG:  listening on IPv4 address "127.0.0.1", port 5433
+2026-03-01 20:22:55.626 CET [9744] LOG:  database system was shut down at 2026-03-01 20:22:36 CET
+2026-03-01 20:22:55.638 CET [29336] LOG:  database system is ready to accept connections
+2026-03-01 20:23:17.494 CET [30640] ERROR:  syntax error at or near "﻿" at character 1
+2026-03-01 20:23:17.494 CET [30640] STATEMENT:  ﻿-- CreateEnum
+	CREATE TYPE "SplitType" AS ENUM ('PPL', 'UPPER_LOWER', 'FULL_BODY', 'CUSTOM');
+	
+	-- CreateEnum
+	CREATE TYPE "SessionStatus" AS ENUM ('PLANNED', 'COMPLETED', 'SKIPPED');
+	
+	-- CreateEnum
+	CREATE TYPE "ActivityLevel" AS ENUM ('SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'VERY_ACTIVE');
+	
+	-- CreateEnum
+	CREATE TYPE "UserGoal" AS ENUM ('CUT', 'BULK', 'MAINTAIN');
+	
+	-- CreateEnum
+	CREATE TYPE "AgentStatus" AS ENUM ('SUCCESS', 'ERROR');
+	
+	-- CreateEnum
+	CREATE TYPE "UserRole" AS ENUM ('USER', 'ADMIN');
+	
+	-- CreateTable
+	CREATE TABLE "User" (
+	    "id" TEXT NOT NULL,
+	    "email" TEXT NOT NULL,
+	    "passwordHash" TEXT NOT NULL,
+	    "googleSubject" TEXT,
+	    "role" "UserRole" NOT NULL DEFAULT 'USER',
+	    "loginEnabled" BOOLEAN NOT NULL DEFAULT true,
+	    "canManageUsers" BOOLEAN NOT NULL DEFAULT false,
+	    "canViewAgentRunLogs" BOOLEAN NOT NULL DEFAULT false,
+	    "name" TEXT,
+	    "avatarUrl" TEXT,
+	    "sex" TEXT,
+	    "age" INTEGER,
+	    "heightCm" DOUBLE PRECISION,
+	    "activityLevel" "ActivityLevel" NOT NULL DEFAULT 'MODERATE',
+	    "nutritionGoal" "UserGoal" NOT NULL DEFAULT 'MAINTAIN',
+	    "targetRateKgPerWeek" DOUBLE PRECISION,
+	    "calorieTargetOverride" INTEGER,
+	    "workoutStreakCount" INTEGER NOT NULL DEFAULT 0,
+	    "workoutStreakBest" INTEGER NOT NULL DEFAULT 0,
+	    "workoutStreakLastDate" TIMESTAMP(3),
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "GoalProfile" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "rawText" TEXT NOT NULL,
+	    "frequencyMin" INTEGER,
+	    "frequencyMax" INTEGER,
+	    "preferredSplit" "SplitType",
+	    "equipment" JSONB,
+	    "sessionMinutes" INTEGER,
+	    "primaryGoals" JSONB,
+	    "likedExercises" JSONB,
+	    "dislikedExercises" JSONB,
+	    "injuries" JSONB,
+	    "painMentions" JSONB,
+	    "structuredGoal" JSONB NOT NULL,
+	    "isActive" BOOLEAN NOT NULL DEFAULT true,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "GoalProfile_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "CalendarWeek" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "startDate" TIMESTAMP(3) NOT NULL,
+	    "notes" TEXT,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "CalendarWeek_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "CalendarDayPlan" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "calendarWeekId" TEXT NOT NULL,
+	    "date" TIMESTAMP(3) NOT NULL,
+	    "dayOfWeek" INTEGER NOT NULL,
+	    "splitLabel" TEXT,
+	    "focus" TEXT,
+	    "durationMinutes" INTEGER,
+	    "isRestDay" BOOLEAN NOT NULL DEFAULT false,
+	    "sessionStatus" "SessionStatus" NOT NULL DEFAULT 'PLANNED',
+	    "sessionPlan" JSONB,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "CalendarDayPlan_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "WorkoutTemplate" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "name" TEXT NOT NULL,
+	    "splitType" "SplitType" NOT NULL,
+	    "daysPerWeek" INTEGER NOT NULL,
+	    "description" TEXT,
+	    "template" JSONB NOT NULL,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "WorkoutTemplate_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "WorkoutSession" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "calendarDayPlanId" TEXT,
+	    "workoutTemplateId" TEXT,
+	    "date" TIMESTAMP(3) NOT NULL,
+	    "durationMinutes" INTEGER,
+	    "notes" TEXT,
+	    "adherenceScore" DOUBLE PRECISION,
+	    "fatigueScore" INTEGER,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "WorkoutSession_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "Exercise" (
+	    "id" TEXT NOT NULL,
+	    "name" TEXT NOT NULL,
+	    "muscleGroup" TEXT NOT NULL,
+	    "movementPattern" TEXT NOT NULL,
+	    "equipment" TEXT NOT NULL,
+	    "isCompound" BOOLEAN NOT NULL DEFAULT false,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "Exercise_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "SessionExercise" (
+	    "id" TEXT NOT NULL,
+	    "workoutSessionId" TEXT NOT NULL,
+	    "exerciseId" TEXT NOT NULL,
+	    "sequence" INTEGER NOT NULL,
+	    "prescribedSets" INTEGER,
+	    "prescribedRepRange" TEXT,
+	    "prescribedRpe" DOUBLE PRECISION,
+	    "notes" TEXT,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "SessionExercise_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "SetLog" (
+	    "id" TEXT NOT NULL,
+	    "sessionExerciseId" TEXT NOT NULL,
+	    "setNumber" INTEGER NOT NULL,
+	    "weightKg" DOUBLE PRECISION NOT NULL,
+	    "reps" INTEGER NOT NULL,
+	    "rpe" DOUBLE PRECISION,
+	    "restSeconds" INTEGER,
+	    "completed" BOOLEAN NOT NULL DEFAULT true,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	
+	    CONSTRAINT "SetLog_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "PainLog" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "workoutSessionId" TEXT,
+	    "sessionExerciseId" TEXT,
+	    "exerciseId" TEXT,
+	    "location" TEXT NOT NULL,
+	    "painType" TEXT NOT NULL,
+	    "severity" INTEGER NOT NULL,
+	    "whenOccurred" TEXT,
+	    "aggravatingMovement" TEXT,
+	    "notes" TEXT,
+	    "redFlags" JSONB,
+	    "escalationGuidance" TEXT,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	
+	    CONSTRAINT "PainLog_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "BodyweightLog" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "date" TIMESTAMP(3) NOT NULL,
+	    "weightKg" DOUBLE PRECISION NOT NULL,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	
+	    CONSTRAINT "BodyweightLog_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "NutritionLog" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "loggedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "rawText" TEXT NOT NULL,
+	    "calories" INTEGER NOT NULL,
+	    "proteinG" DOUBLE PRECISION NOT NULL,
+	    "carbsG" DOUBLE PRECISION NOT NULL,
+	    "fatG" DOUBLE PRECISION NOT NULL,
+	    "confidence" DOUBLE PRECISION NOT NULL,
+	    "parsedItems" JSONB,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	
+	    CONSTRAINT "NutritionLog_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "PantryItem" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "name" TEXT NOT NULL,
+	    "quantity" TEXT,
+	    "caloriesPer100" DOUBLE PRECISION,
+	    "proteinPer100" DOUBLE PRECISION,
+	    "carbsPer100" DOUBLE PRECISION,
+	    "fatPer100" DOUBLE PRECISION,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "PantryItem_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "HealthDocument" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "title" TEXT NOT NULL,
+	    "sourceType" TEXT NOT NULL,
+	    "filePath" TEXT,
+	    "extractedText" TEXT NOT NULL,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "HealthDocument_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "AgentRunLog" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "agentName" TEXT NOT NULL,
+	    "input" JSONB NOT NULL,
+	    "output" JSONB,
+	    "status" "AgentStatus" NOT NULL DEFAULT 'SUCCESS',
+	    "error" TEXT,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	
+	    CONSTRAINT "AgentRunLog_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "WeekRegenCounter" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "dateKey" TEXT NOT NULL,
+	    "count" INTEGER NOT NULL DEFAULT 0,
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "WeekRegenCounter_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateTable
+	CREATE TABLE "Session" (
+	    "id" TEXT NOT NULL,
+	    "userId" TEXT NOT NULL,
+	    "tokenHash" TEXT NOT NULL,
+	    "userAgent" TEXT,
+	    "ipAddress" TEXT,
+	    "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "expiresAt" TIMESTAMP(3) NOT NULL,
+	    "revokedAt" TIMESTAMP(3),
+	    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    "updatedAt" TIMESTAMP(3) NOT NULL,
+	
+	    CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
+	);
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "User_googleSubject_key" ON "User"("googleSubject");
+	
+	-- CreateIndex
+	CREATE INDEX "GoalProfile_userId_isActive_idx" ON "GoalProfile"("userId", "isActive");
+	
+	-- CreateIndex
+	CREATE INDEX "CalendarWeek_userId_idx" ON "CalendarWeek"("userId");
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "CalendarWeek_userId_startDate_key" ON "CalendarWeek"("userId", "startDate");
+	
+	-- CreateIndex
+	CREATE INDEX "CalendarDayPlan_userId_date_idx" ON "CalendarDayPlan"("userId", "date");
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "CalendarDayPlan_calendarWeekId_dayOfWeek_key" ON "CalendarDayPlan"("calendarWeekId", "dayOfWeek");
+	
+	-- CreateIndex
+	CREATE INDEX "WorkoutTemplate_userId_idx" ON "WorkoutTemplate"("userId");
+	
+	-- CreateIndex
+	CREATE INDEX "WorkoutSession_userId_date_idx" ON "WorkoutSession"("userId", "date");
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "Exercise_name_key" ON "Exercise"("name");
+	
+	-- CreateIndex
+	CREATE INDEX "SessionExercise_workoutSessionId_sequence_idx" ON "SessionExercise"("workoutSessionId", "sequence");
+	
+	-- CreateIndex
+	CREATE INDEX "SetLog_sessionExerciseId_setNumber_idx" ON "SetLog"("sessionExerciseId", "setNumber");
+	
+	-- CreateIndex
+	CREATE INDEX "PainLog_userId_createdAt_idx" ON "PainLog"("userId", "createdAt");
+	
+	-- CreateIndex
+	CREATE INDEX "BodyweightLog_userId_date_idx" ON "BodyweightLog"("userId", "date");
+	
+	-- CreateIndex
+	CREATE INDEX "NutritionLog_userId_loggedAt_idx" ON "NutritionLog"("userId", "loggedAt");
+	
+	-- CreateIndex
+	CREATE INDEX "PantryItem_userId_name_idx" ON "PantryItem"("userId", "name");
+	
+	-- CreateIndex
+	CREATE INDEX "HealthDocument_userId_createdAt_idx" ON "HealthDocument"("userId", "createdAt");
+	
+	-- CreateIndex
+	CREATE INDEX "AgentRunLog_userId_agentName_createdAt_idx" ON "AgentRunLog"("userId", "agentName", "createdAt");
+	
+	-- CreateIndex
+	CREATE INDEX "WeekRegenCounter_userId_dateKey_idx" ON "WeekRegenCounter"("userId", "dateKey");
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "WeekRegenCounter_userId_dateKey_key" ON "WeekRegenCounter"("userId", "dateKey");
+	
+	-- CreateIndex
+	CREATE UNIQUE INDEX "Session_tokenHash_key" ON "Session"("tokenHash");
+	
+	-- CreateIndex
+	CREATE INDEX "Session_userId_createdAt_idx" ON "Session"("userId", "createdAt");
+	
+	-- CreateIndex
+	CREATE INDEX "Session_expiresAt_idx" ON "Session"("expiresAt");
+	
+	-- AddForeignKey
+	ALTER TABLE "GoalProfile" ADD CONSTRAINT "GoalProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "CalendarWeek" ADD CONSTRAINT "CalendarWeek_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "CalendarDayPlan" ADD CONSTRAINT "CalendarDayPlan_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "CalendarDayPlan" ADD CONSTRAINT "CalendarDayPlan_calendarWeekId_fkey" FOREIGN KEY ("calendarWeekId") REFERENCES "CalendarWeek"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "WorkoutTemplate" ADD CONSTRAINT "WorkoutTemplate_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "WorkoutSession" ADD CONSTRAINT "WorkoutSession_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "WorkoutSession" ADD CONSTRAINT "WorkoutSession_calendarDayPlanId_fkey" FOREIGN KEY ("calendarDayPlanId") REFERENCES "CalendarDayPlan"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "WorkoutSession" ADD CONSTRAINT "WorkoutSession_workoutTemplateId_fkey" FOREIGN KEY ("workoutTemplateId") REFERENCES "WorkoutTemplate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "SessionExercise" ADD CONSTRAINT "SessionExercise_workoutSessionId_fkey" FOREIGN KEY ("workoutSessionId") REFERENCES "WorkoutSession"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "SessionExercise" ADD CONSTRAINT "SessionExercise_exerciseId_fkey" FOREIGN KEY ("exerciseId") REFERENCES "Exercise"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "SetLog" ADD CONSTRAINT "SetLog_sessionExerciseId_fkey" FOREIGN KEY ("sessionExerciseId") REFERENCES "SessionExercise"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "PainLog" ADD CONSTRAINT "PainLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "PainLog" ADD CONSTRAINT "PainLog_workoutSessionId_fkey" FOREIGN KEY ("workoutSessionId") REFERENCES "WorkoutSession"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "PainLog" ADD CONSTRAINT "PainLog_sessionExerciseId_fkey" FOREIGN KEY ("sessionExerciseId") REFERENCES "SessionExercise"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "PainLog" ADD CONSTRAINT "PainLog_exerciseId_fkey" FOREIGN KEY ("exerciseId") REFERENCES "Exercise"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "BodyweightLog" ADD CONSTRAINT "BodyweightLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "NutritionLog" ADD CONSTRAINT "NutritionLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "PantryItem" ADD CONSTRAINT "PantryItem_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "HealthDocument" ADD CONSTRAINT "HealthDocument_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "AgentRunLog" ADD CONSTRAINT "AgentRunLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "WeekRegenCounter" ADD CONSTRAINT "WeekRegenCounter_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	-- AddForeignKey
+	ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+	
+	
+2026-03-01 20:23:17.499 CET [30640] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 20:23:37.243 CET [39524] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 20:23:37.403 CET [43500] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 20:23:43.520 CET [25560] LOG:  checkpoint starting: immediate force wait
+2026-03-01 20:23:43.575 CET [25560] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 3 SLRU buffers; 1 WAL file(s) added, 0 removed, 0 recycled; write=0.002 s, sync=0.002 s, total=0.056 s; sync files=5, longest=0.001 s, average=0.001 s; distance=4667 kB, estimate=4667 kB; lsn=0/1C75610, redo lsn=0/1C755B8
+2026-03-01 20:23:49.461 CET [11260] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 20:24:36.835 CET [25560] LOG:  checkpoint starting: immediate force wait
+2026-03-01 20:24:36.849 CET [25560] LOG:  checkpoint complete: wrote 44 buffers (0.3%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.003 s, sync=0.006 s, total=0.015 s; sync files=13, longest=0.001 s, average=0.001 s; distance=5629 kB, estimate=5629 kB; lsn=0/21F4D28, redo lsn=0/21F4CD0
+2026-03-01 20:24:38.831 CET [38116] ERROR:  relation "public.Exercise" does not exist at character 13
+2026-03-01 20:24:38.831 CET [38116] STATEMENT:  INSERT INTO "public"."Exercise" ("id","name","muscleGroup","movementPattern","equipment","isCompound","createdAt","updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT ("name") DO UPDATE SET "muscleGroup" = $9, "movementPattern" = $10, "equipment" = $11, "isCompound" = $12, "updatedAt" = $13 WHERE ("public"."Exercise"."name" = $14 AND 1=1) RETURNING "public"."Exercise"."id", "public"."Exercise"."name", "public"."Exercise"."muscleGroup", "public"."Exercise"."movementPattern", "public"."Exercise"."equipment", "public"."Exercise"."isCompound", "public"."Exercise"."createdAt", "public"."Exercise"."updatedAt"
+2026-03-01 20:24:38.887 CET [6716] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 20:29:36.864 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 20:31:38.779 CET [25560] LOG:  checkpoint complete: wrote 1124 buffers (6.9%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=121.803 s, sync=0.105 s, total=121.915 s; sync files=405, longest=0.001 s, average=0.001 s; distance=5664 kB, estimate=5664 kB; lsn=0/277CFF8, redo lsn=0/277CF68
+2026-03-01 21:22:56.246 CET [28832] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 21:24:36.884 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 21:24:38.746 CET [25560] LOG:  checkpoint complete: wrote 17 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.847 s, sync=0.010 s, total=1.862 s; sync files=14, longest=0.002 s, average=0.001 s; distance=33 kB, estimate=5101 kB; lsn=0/27853E0, redo lsn=0/2785388
+2026-03-01 23:09:37.017 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:09:37.999 CET [25560] LOG:  checkpoint complete: wrote 9 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.968 s, sync=0.008 s, total=0.982 s; sync files=10, longest=0.001 s, average=0.001 s; distance=23 kB, estimate=4593 kB; lsn=0/278B168, redo lsn=0/278B110
+2026-03-01 23:14:38.010 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:14:40.300 CET [25560] LOG:  checkpoint complete: wrote 21 buffers (0.1%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=2.278 s, sync=0.008 s, total=2.291 s; sync files=20, longest=0.001 s, average=0.001 s; distance=78 kB, estimate=4142 kB; lsn=0/279EA80, redo lsn=0/279EA28
+2026-03-01 23:19:38.316 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:19:38.427 CET [25560] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.105 s, sync=0.002 s, total=0.111 s; sync files=2, longest=0.001 s, average=0.001 s; distance=2 kB, estimate=3728 kB; lsn=0/279F620, redo lsn=0/279F5C8
+2026-03-01 23:24:38.427 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:24:38.536 CET [25560] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.101 s, sync=0.002 s, total=0.110 s; sync files=2, longest=0.001 s, average=0.001 s; distance=4 kB, estimate=3355 kB; lsn=0/27A06A8, redo lsn=0/27A0650
+2026-03-01 23:28:11.793 CET [39092] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:28:11.796 CET [13820] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:28:11.799 CET [43076] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:28:11.799 CET [35700] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:28:11.802 CET [19204] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:28:11.803 CET [3268] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:28:11.804 CET [30076] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:29:38.543 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:29:39.980 CET [25560] LOG:  checkpoint complete: wrote 13 buffers (0.1%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.424 s, sync=0.007 s, total=1.437 s; sync files=16, longest=0.001 s, average=0.001 s; distance=26 kB, estimate=3022 kB; lsn=0/27A6FF8, redo lsn=0/27A6FA0
+2026-03-01 23:30:42.581 CET [41432] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:30:42.582 CET [9252] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-03-01 23:34:38.987 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:34:40.407 CET [25560] LOG:  checkpoint complete: wrote 13 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.411 s, sync=0.004 s, total=1.421 s; sync files=12, longest=0.001 s, average=0.001 s; distance=48 kB, estimate=2725 kB; lsn=0/27B33F0, redo lsn=0/27B3398
+2026-03-01 23:39:38.410 CET [25560] LOG:  checkpoint starting: time
+2026-03-01 23:39:40.272 CET [25560] LOG:  checkpoint complete: wrote 17 buffers (0.1%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.843 s, sync=0.011 s, total=1.863 s; sync files=17, longest=0.002 s, average=0.001 s; distance=68 kB, estimate=2459 kB; lsn=0/27C4518, redo lsn=0/27C44C0
+2026-03-02 00:44:38.377 CET [25560] LOG:  checkpoint starting: time
+2026-03-02 00:44:39.687 CET [25560] LOG:  checkpoint complete: wrote 12 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.301 s, sync=0.006 s, total=1.311 s; sync files=12, longest=0.001 s, average=0.001 s; distance=50 kB, estimate=2218 kB; lsn=0/27D0FC8, redo lsn=0/27D0F70
+2026-03-02 00:49:38.701 CET [25560] LOG:  checkpoint starting: time
+2026-03-02 00:49:40.886 CET [25560] LOG:  checkpoint complete: wrote 20 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=2.175 s, sync=0.007 s, total=2.186 s; sync files=16, longest=0.001 s, average=0.001 s; distance=101 kB, estimate=2007 kB; lsn=0/27EA408, redo lsn=0/27EA3B0
+2026-03-02 00:54:38.896 CET [25560] LOG:  checkpoint starting: time
+2026-03-02 00:54:40.652 CET [25560] LOG:  checkpoint complete: wrote 16 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.747 s, sync=0.006 s, total=1.757 s; sync files=14, longest=0.001 s, average=0.001 s; distance=73 kB, estimate=1813 kB; lsn=0/27FCAC8, redo lsn=0/27FCA70
+2026-03-02 00:58:00.515 CET [29336] LOG:  client backend (PID 25252) was terminated by exception 0x40010004
+2026-03-02 00:58:00.515 CET [29336] DETAIL:  Failed process was running: INSERT INTO "public"."CalendarDayPlan" ("id","userId","calendarWeekId","date","dayOfWeek","splitLabel","focus","durationMinutes","isRestDay","sessionStatus","sessionPlan","createdAt","updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CAST($10::text AS "public"."SessionStatus"),$11,$12,$13) ON CONFLICT ("calendarWeekId","dayOfWeek") DO UPDATE SET "date" = $14, "splitLabel" = $15, "focus" = $16, "durationMinutes" = $17, "isRestDay" = $18, "sessionPlan" = $19, "updatedAt" = $20 WHERE (("public"."CalendarDayPlan"."calendarWeekId" = $21 AND "public"."CalendarDayPlan"."dayOfWeek" = $22) AND 1=1) RETURNING "public"."CalendarDayPlan"."id", "public"."CalendarDayPlan"."userId", "public"."CalendarDayPlan"."calendarWeekId", "public"."CalendarDayPlan"."date", "public"."CalendarDayPlan"."dayOfWeek", "public"."CalendarDayPlan"."splitLabel", "public"."CalendarDayPlan"."focus", "public"."CalendarDayPlan"."durationMinutes", "public"."CalendarDayPlan"."isRestDay", "public"."CalendarDayPlan"."sessionStatus"::text, "public"."Calend
+2026-03-02 00:58:00.515 CET [29336] HINT:  See C include file "ntstatus.h" for a description of the hexadecimal value.
+2026-03-02 00:58:00.515 CET [29336] LOG:  terminating any other active server processes
+2026-03-02 00:58:00.544 CET [29336] LOG:  all server processes terminated; reinitializing
+2026-03-02 00:58:00.662 CET [29336] LOG:  startup process (PID 22816) was terminated by exception 0xC000026B
+2026-03-02 00:58:00.662 CET [29336] HINT:  See C include file "ntstatus.h" for a description of the hexadecimal value.
+2026-03-02 00:58:00.662 CET [29336] LOG:  aborting startup due to startup process failure
+2026-03-02 00:58:00.664 CET [29336] LOG:  database system is shut down

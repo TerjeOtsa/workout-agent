@@ -1,13 +1,14 @@
 import type { Exercise } from "@prisma/client";
 import { z } from "zod";
 import { BaseAgent } from "@/lib/agents/base";
+import { deterministicExecution } from "@/lib/agents/execution";
 import type {
   SessionPlanExerciseContract,
   SessionTuningAgentInput,
   SessionTuningAgentOutput,
 } from "@/lib/agents/contracts";
 import { shouldUseLlmRefinement } from "@/lib/agents/runtime";
-import { generateStructuredOutput } from "@/lib/llm/structured";
+import { generateStructuredOutputWithTrace } from "@/lib/llm/structured";
 
 const MUSCLE_ALIASES: Record<string, string[]> = {
   legs: ["legs", "quads", "hamstrings", "glutes", "calves", "lower body"],
@@ -571,6 +572,7 @@ export function tuneSessionPlanDeterministic(input: SessionTuningAgentInput): Se
   return {
     updatedExercises: plan,
     summary: summaryLines.join(" "),
+    requestExecution: deterministicExecution(),
   };
 }
 
@@ -585,7 +587,7 @@ export class SessionTuningAgent extends BaseAgent<SessionTuningAgentInput, Sessi
       return deterministic;
     }
 
-    const llmPlan = await generateStructuredOutput({
+    const llmPlan = await generateStructuredOutputWithTrace({
       promptFileName: "session-tuning-agent.md",
       userPrompt: [
         "Return JSON only.",
@@ -604,10 +606,16 @@ export class SessionTuningAgent extends BaseAgent<SessionTuningAgentInput, Sessi
       schema: llmSessionTuningSchema,
     });
 
-    if (!llmPlan) {
-      return deterministic;
+    if (!llmPlan.data) {
+      return {
+        ...deterministic,
+        requestExecution: llmPlan.requestExecution,
+      };
     }
 
-    return sanitizeLlmSessionPlan(llmPlan, input, deterministic.summary);
+    return {
+      ...sanitizeLlmSessionPlan(llmPlan.data, input, deterministic.summary),
+      requestExecution: llmPlan.requestExecution,
+    };
   }
 }

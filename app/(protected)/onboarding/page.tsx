@@ -1,60 +1,31 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { AgentModeIndicator } from "@/components/AgentModeIndicator";
 import { Card } from "@/components/Card";
-import { OnboardingConstraintWizard } from "@/components/OnboardingConstraintWizard";
+import {
+  FormPendingHint,
+  FormTaskProgress,
+  PendingSubmitButton,
+  WEEK_BUILD_PROGRESS_STEPS,
+} from "@/components/FormActionStatus";
+import { InlineInfoTip } from "@/components/InlineInfoTip";
+import { RequestExecutionStatus } from "@/components/RequestExecutionStatus";
+import { describePlannerExecution } from "@/lib/agents/execution";
 import { agentOrchestrator } from "@/lib/agents/orchestrator";
+import { getAgentExecutionModeSummary } from "@/lib/agents/mode";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const SPLIT_OPTIONS = ["PPL", "UPPER_LOWER", "FULL_BODY"] as const;
-
-const EQUIPMENT_PRESETS = [
-  "home gym",
-  "commercial gym",
-  "dumbbells",
-  "barbell",
-  "kettlebells",
-  "bodyweight",
-  "machine",
-  "cable",
-  "resistance bands",
-  "no machines",
-  "no barbell",
-  "minimal equipment",
-  "no squat rack",
-  "no bench",
-  "trap bar",
-  "smith machine",
-  "pull up bar",
-  "apartment friendly",
-];
-
-function parseNullableInt(value: FormDataEntryValue | null) {
-  const raw = String(value ?? "").trim();
-  if (!raw) {
-    return null;
-  }
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) {
-    return null;
-  }
-  return Math.floor(parsed);
-}
-
-function parseSelections(values: FormDataEntryValue[]) {
-  const unique = new Set<string>();
-  for (const value of values) {
-    const normalized = String(value).trim().toLowerCase();
-    if (normalized) {
-      unique.add(normalized);
-    }
-  }
-  return Array.from(unique);
-}
+const EXAMPLE_PROMPTS = [
+  "I can train 4 days a week for 45 minutes. I want more leg work.",
+  "Home gym, 3 days, mostly strength. My shoulder gets cranky overhead.",
+  "I like push pull legs. I can train 5 days and want hard sessions.",
+  "Beginner, full body, 3 days, simple plan, easy to follow.",
+] as const;
 
 function toStringArray(value: unknown) {
   if (!Array.isArray(value)) {
@@ -86,11 +57,15 @@ function formatSplitLabel(split: "PPL" | "UPPER_LOWER" | "FULL_BODY" | "CUSTOM" 
   return "Auto";
 }
 
-function listOrFallback(values: string[], fallback = "Not set") {
+function listOrFallback(values: string[], fallback = "Auto") {
   if (values.length === 0) {
     return fallback;
   }
-  return values.join(", ");
+  return values.slice(0, 4).join(", ");
+}
+
+function compactPrompt(text: string) {
+  return text.trim().replace(/\s+/g, " ").slice(0, 180);
 }
 
 async function submitOnboarding(formData: FormData) {
@@ -102,71 +77,7 @@ async function submitOnboarding(formData: FormData) {
     redirect("/onboarding");
   }
 
-  const frequencyMin = parseNullableInt(formData.get("frequencyMin"));
-  const frequencyMax = parseNullableInt(formData.get("frequencyMax"));
-  const preferredSplit = String(formData.get("preferredSplit") ?? "").trim();
-  const sessionMinutes = parseNullableInt(formData.get("sessionMinutes"));
-  const equipment = parseSelections(formData.getAll("equipment"));
-  const primaryGoals = parseSelections(formData.getAll("primaryGoals"));
-  const focusAreas = parseSelections(formData.getAll("focusAreas"));
-  const likedExercises = parseSelections(formData.getAll("likedExercises"));
-  const dislikedExercises = parseSelections(formData.getAll("dislikedExercises"));
-  const injuries = parseSelections(formData.getAll("injuries"));
-  const painMentions = parseSelections(formData.getAll("painMentions"));
-
-  const structuredOverrides: {
-    frequencyMin?: number | null;
-    frequencyMax?: number | null;
-    preferredSplit?: "PPL" | "UPPER_LOWER" | "FULL_BODY" | "CUSTOM" | null;
-    sessionMinutes?: number | null;
-    equipment?: string[];
-    primaryGoals?: string[];
-    focusAreas?: string[];
-    likedExercises?: string[];
-    dislikedExercises?: string[];
-    injuries?: string[];
-    painMentions?: string[];
-  } = {};
-
-  if (typeof frequencyMin === "number") {
-    structuredOverrides.frequencyMin = frequencyMin;
-  }
-  if (typeof frequencyMax === "number") {
-    structuredOverrides.frequencyMax = frequencyMax;
-  }
-  if (preferredSplit === "AUTO") {
-    structuredOverrides.preferredSplit = null;
-  } else if (SPLIT_OPTIONS.includes(preferredSplit as (typeof SPLIT_OPTIONS)[number])) {
-    structuredOverrides.preferredSplit = preferredSplit as "PPL" | "UPPER_LOWER" | "FULL_BODY";
-  }
-  if (typeof sessionMinutes === "number") {
-    structuredOverrides.sessionMinutes = sessionMinutes;
-  }
-  if (equipment.length > 0) {
-    structuredOverrides.equipment = equipment;
-  }
-  if (primaryGoals.length > 0) {
-    structuredOverrides.primaryGoals = primaryGoals;
-  }
-  if (focusAreas.length > 0) {
-    structuredOverrides.focusAreas = focusAreas;
-  }
-  if (likedExercises.length > 0) {
-    structuredOverrides.likedExercises = likedExercises;
-  }
-  if (dislikedExercises.length > 0) {
-    structuredOverrides.dislikedExercises = dislikedExercises;
-  }
-  if (injuries.length > 0) {
-    structuredOverrides.injuries = injuries;
-  }
-  if (painMentions.length > 0) {
-    structuredOverrides.painMentions = painMentions;
-  }
-
-  await agentOrchestrator.runOnboarding(user.id, rawGoalText, {
-    structuredOverrides,
-  });
+  await agentOrchestrator.runOnboarding(user.id, rawGoalText);
   revalidatePath("/calendar");
   revalidatePath("/onboarding");
   redirect(`/calendar?updated=${Date.now()}`);
@@ -174,149 +85,168 @@ async function submitOnboarding(formData: FormData) {
 
 export default async function OnboardingPage() {
   const user = await requireUser();
+  const modeSummary = getAgentExecutionModeSummary();
 
-  const [latestGoal, exerciseLibrary] = await Promise.all([
-    prisma.goalProfile.findFirst({
-      where: { userId: user.id, isActive: true },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.exercise.findMany({
-      select: {
-        name: true,
-        equipment: true,
-      },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  const latestGoal = await prisma.goalProfile.findFirst({
+    where: { userId: user.id, isActive: true },
+    orderBy: { createdAt: "desc" },
+  });
 
-  const exerciseSuggestions = exerciseLibrary.map((exercise) => exercise.name);
-  const equipmentSuggestions = Array.from(
-    new Set([...EQUIPMENT_PRESETS, ...exerciseLibrary.map((exercise) => exercise.equipment)]),
-  ).sort((a, b) => a.localeCompare(b));
-
-  const defaults = {
-    frequencyMin: latestGoal?.frequencyMin ?? null,
-    frequencyMax: latestGoal?.frequencyMax ?? null,
-    preferredSplit: latestGoal?.preferredSplit ?? null,
-    sessionMinutes: latestGoal?.sessionMinutes ?? null,
-    equipment: toStringArray(latestGoal?.equipment),
-    primaryGoals: toStringArray(latestGoal?.primaryGoals),
-    focusAreas: toStringArray((latestGoal?.structuredGoal as Record<string, unknown> | null)?.focusAreas),
-    likedExercises: toStringArray(latestGoal?.likedExercises),
-    dislikedExercises: toStringArray(latestGoal?.dislikedExercises),
-    injuries: toStringArray(latestGoal?.injuries),
-    painMentions: toStringArray(latestGoal?.painMentions),
-  };
-  const safetyContext = Array.from(new Set([...defaults.injuries, ...defaults.painMentions]));
+  const structuredGoal = (latestGoal?.structuredGoal as Record<string, unknown> | null) ?? null;
+  const focusAreas = toStringArray(structuredGoal?.focusAreas);
+  const primaryGoals = toStringArray(latestGoal?.primaryGoals);
+  const equipment = toStringArray(latestGoal?.equipment);
+  const dislikedExercises = toStringArray(latestGoal?.dislikedExercises);
+  const plannerExecution =
+    structuredGoal?.requestExecution && typeof structuredGoal.requestExecution === "object"
+      ? describePlannerExecution(structuredGoal.requestExecution as Parameters<typeof describePlannerExecution>[0])
+      : null;
+  const safetyContext = Array.from(
+    new Set([...toStringArray(latestGoal?.injuries), ...toStringArray(latestGoal?.painMentions)]),
+  );
 
   return (
-    <main className="space-y-4">
+    <main className="space-y-5">
       <Card
-        title="Set Your Training Goals"
-        subtitle="Write your goals naturally, then confirm key constraints so your weekly plan fits your real schedule."
+        className="p-5 md:p-6"
+        title="Workout Planner"
+        subtitle="Write it the way you would say it to a coach."
+        titleClassName="text-xl md:text-2xl"
+        subtitleClassName="text-base md:text-lg leading-7"
       >
-        <form action={submitOnboarding} className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-600">Goal Prompt</span>
-            <textarea
-              name="goalText"
-              rows={5}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              placeholder='Example: "I wanna train 5-6 days a week, push pull legs, 45 min, home gym, focus on legs, avoid barbell deadlifts."'
-              defaultValue={latestGoal?.rawText ?? ""}
-              required
-            />
-          </label>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_384px]">
+          <div className="space-y-5">
+            <AgentModeIndicator summary={modeSummary} />
+            {plannerExecution ? <RequestExecutionStatus summary={plannerExecution} /> : null}
 
-          <OnboardingConstraintWizard
-            defaults={defaults}
-            equipmentSuggestions={equipmentSuggestions}
-            exerciseSuggestions={exerciseSuggestions}
-          />
+            <form action={submitOnboarding} className="panel-soft space-y-5 p-5 sm:p-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <p className="section-kicker text-[0.75rem]">Your note</p>
+                  <InlineInfoTip title="What to include">
+                    <p>
+                      Say how often you want to train, how much time you have, what gear you have, and anything you
+                      want to avoid.
+                    </p>
+                  </InlineInfoTip>
+                </div>
+                <p className="text-base leading-7 text-soft">One message is enough.</p>
+              </div>
 
-          <button
-            type="submit"
-            className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
-          >
-            Save Goals and Build Week
-          </button>
-        </form>
-      </Card>
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold uppercase tracking-wide text-muted">
+                  What do you want?
+                </span>
+                <textarea
+                  name="goalText"
+                  rows={7}
+                  className="w-full px-4 py-4 text-base leading-7"
+                  placeholder='I can train 4 days a week for 45 minutes. Home gym. I want bigger legs and less shoulder irritation.'
+                  defaultValue={latestGoal?.rawText ?? ""}
+                  required
+                />
+              </label>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Saved Preferences" subtitle="This profile is used to build and update your week.">
-          {latestGoal ? (
-            <dl className="space-y-2 text-sm text-slate-800">
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Training Frequency</dt>
-                <dd>{formatFrequencyLabel(defaults.frequencyMin, defaults.frequencyMax)}</dd>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
+                  <span>Need an example?</span>
+                  <InlineInfoTip title="Example prompts" panelClassName="left-0 right-auto">
+                    <ul className="space-y-2">
+                      {EXAMPLE_PROMPTS.map((prompt) => (
+                        <li key={prompt}>{prompt}</li>
+                      ))}
+                    </ul>
+                  </InlineInfoTip>
+                </div>
               </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Split</dt>
-                <dd>{formatSplitLabel(defaults.preferredSplit)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Session Length</dt>
-                <dd>{defaults.sessionMinutes ? `${defaults.sessionMinutes} minutes` : "Auto"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Primary Goals</dt>
-                <dd>{listOrFallback(defaults.primaryGoals)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Focus Areas</dt>
-                <dd>{listOrFallback(defaults.focusAreas)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Equipment</dt>
-                <dd>{listOrFallback(defaults.equipment)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Liked Exercises</dt>
-                <dd>{listOrFallback(defaults.likedExercises)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Exercises to Avoid</dt>
-                <dd>{listOrFallback(defaults.dislikedExercises)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Last Updated</dt>
-                <dd>{formatDate(latestGoal.updatedAt)}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="text-sm text-slate-600">No goal profile saved yet.</p>
-          )}
-        </Card>
 
-        <Card title="Next Step">
-          {latestGoal ? (
-            <div className="space-y-3 text-sm text-slate-800">
-              <p>Your weekly schedule has been updated from your latest goals.</p>
-              <ul className="list-disc space-y-1 pl-5">
-                <li>Open your calendar and review each training day.</li>
-                <li>Tune any session before you start it.</li>
-                <li>Log your sets and effort so next-week recommendations improve.</li>
-              </ul>
-              <Link
-                href="/calendar"
-                prefetch={false}
-                className="inline-flex rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white"
-              >
-                Open Calendar
-              </Link>
-              {safetyContext.length > 0 ? (
-                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Safety context saved: {safetyContext.join(", ")}. If symptoms get worse, pause training and contact
-                  a licensed clinician.
-                </p>
-              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <PendingSubmitButton
+                    idleLabel="Build week"
+                    pendingLabel="Building week..."
+                    className="btn-primary px-5 py-3 text-base"
+                  />
+                  <FormPendingHint
+                    pendingMessage="Reading your note and building your week."
+                    idleMessage={`${modeSummary.badgeLabel}. The app pulls the details from your note.`}
+                    className="text-sm text-muted"
+                  />
+                </div>
+                <Link href="/calendar" prefetch={false} className="btn-secondary px-5 py-3 text-base">
+                  See calendar
+                </Link>
+              </div>
+
+              <FormTaskProgress
+                title="Building your week"
+                steps={WEEK_BUILD_PROGRESS_STEPS}
+                className="mt-1"
+              />
+            </form>
+          </div>
+
+          <div className="space-y-5">
+            <div className="panel-soft p-5">
+              <div className="flex items-center gap-2">
+                <p className="section-kicker text-[0.75rem]">Quick tip</p>
+                <InlineInfoTip title="What the planner reads" panelClassName="left-0 right-auto">
+                  <ul className="space-y-2">
+                    <li>Training frequency, split, and session length</li>
+                    <li>Equipment limits and home or gym context</li>
+                    <li>Main goals like strength, hypertrophy, fat loss, or rehab</li>
+                    <li>Exercises to favor, avoid, or modify</li>
+                    <li>Pain or injury notes that should make the week more conservative</li>
+                  </ul>
+                </InlineInfoTip>
+              </div>
+              <p className="mt-3 text-base leading-7 text-soft">Keep it simple. Add only what matters.</p>
             </div>
-          ) : (
-            <p className="text-sm text-slate-600">Save your goals to generate your first week.</p>
-          )}
-        </Card>
-      </div>
+
+            <div className="panel-soft p-5">
+              <p className="section-kicker text-[0.75rem]">Current plan</p>
+              {latestGoal ? (
+                <div className="space-y-4 text-base">
+                  <div className="surface-row p-4">
+                    <p className="section-kicker text-[0.75rem]">Last note</p>
+                    <p className="mt-2 leading-7 text-soft">{compactPrompt(latestGoal.rawText)}</p>
+                  </div>
+                  <div className="surface-row p-4">
+                    <p className="section-kicker text-[0.75rem]">Schedule</p>
+                    <p className="mt-2 text-soft">
+                      {formatFrequencyLabel(latestGoal.frequencyMin, latestGoal.frequencyMax)} |{" "}
+                      {formatSplitLabel(latestGoal.preferredSplit)}
+                      {latestGoal.sessionMinutes ? ` | ${latestGoal.sessionMinutes} min` : ""}
+                    </p>
+                  </div>
+                  <div className="surface-row p-4">
+                    <p className="section-kicker text-[0.75rem]">Focus</p>
+                    <p className="mt-2 text-soft">
+                      Goals: {listOrFallback(primaryGoals)}. Focus: {listOrFallback(focusAreas, "Balanced")}.
+                    </p>
+                  </div>
+                  <div className="surface-row p-4">
+                    <p className="section-kicker text-[0.75rem]">Limits</p>
+                    <p className="mt-2 text-soft">
+                      Equipment: {listOrFallback(equipment, "Open")}. Avoid: {listOrFallback(dislikedExercises, "None saved")}.
+                    </p>
+                  </div>
+                  {safetyContext.length > 0 ? (
+                    <div className="callout-warning text-base leading-7">
+                      You mentioned: {safetyContext.join(", ")}. If that gets worse, stop and get checked by a
+                      clinician.
+                    </div>
+                  ) : null}
+                  <p className="text-sm text-muted">Updated {formatDate(latestGoal.updatedAt)}</p>
+                </div>
+              ) : (
+                <p className="text-base leading-7 text-muted">Build a week and it will show up here.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </Card>
     </main>
   );
 }
+

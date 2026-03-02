@@ -1,0 +1,31 @@
+file:///C:/Users/terje/workout%20agent/node_modules/@prisma/client/runtime/library.js: Invalid source map. Only conformant source maps can be used to find the original code. Cause: TypeError [ERR_INVALID_ARG_TYPE]: The "payload" argument must be of type object. Received null
+Google OAuth callback error Error [PrismaClientInitializationError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].user.findUnique()` invocation in
+C:\Users\terje\workout agent\.next\dev\server\chunks\[root-of-the-server]__5b5935d3._.js:613:153
+
+  610 if (!email || claims.email_verified !== true) {
+  611     return clearAndRedirect("google_email_unverified");
+  612 }
+→ 613 let user = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].user.findUnique(
+error: Error validating datasource `db`: the URL must start with the protocol `postgresql://` or `postgres://`.
+  -->  schema.prisma:7
+   | 
+ 6 |   provider = "postgresql"
+ 7 |   url      = env("DATABASE_URL")
+   | 
+
+Validation Error Count: 1
+    at <unknown> (app\api\auth\google\callback\route.ts:64:34)
+    at <unknown> (-->  schema.prisma:7)
+    at async GET (app\api\auth\google\callback\route.ts:64:16)
+  62 |     }
+  63 |
+> 64 |     let user = await prisma.user.findUnique({
+     |                                  ^
+  65 |       where: { googleSubject: claims.sub },
+  66 |     });
+  67 | {
+  clientVersion: '6.7.0',
+  errorCode: undefined,
+  retryable: undefined
+}

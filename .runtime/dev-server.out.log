@@ -1,0 +1,59 @@
+
+> overload-coach@0.1.0 dev
+> next dev
+
+▲ Next.js 16.1.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://172.31.160.1:3000
+- Environments: .env
+
+✓ Starting...
+Creating turbopack project { dir: 'C:\\Users\\terje\\workout agent', testMode: true }
+✓ Ready in 8.4s
+○ Compiling / ...
+ GET /auth 200 in 169ms (compile: 123ms, render: 46ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$prisma$2e$ts__$5b$app$2d$rsc$5d$__$28$ecmascript$29$__["prisma"].session.findUnique()` invocation in
+C:\Users\terje\workout agent\.next\dev\server\chunks\ssr\[root-of-the-server]__c51cfdaa._.js:218:159
+
+  215 if (!token) {
+  216     return null;
+  217 }
+→ 218 const session = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$prisma$2e$ts__$5b$app$2d$rsc$5d$__$28$ecmascript$29$__["prisma"].session.findUnique(
+error: Error validating datasource `db`: the URL must start with the protocol `postgresql://` or `postgres://`.
+  -->  schema.prisma:7
+   | 
+ 6 |   provider = "postgresql"
+ 7 |   url      = env("DATABASE_URL")
+   | 
+
+Validation Error Count: 1
+ GET / 307 in 109ms (compile: 5ms, render: 104ms)
+ GET /auth 200 in 51ms (compile: 3ms, render: 47ms)
+ GET /api/auth/google/start 307 in 674ms (compile: 526ms, render: 148ms)
+ GET /api/auth/google/callback?error=access_denied&state=0vGdLOxUrikc0n3DahLc9SFpWEo00iLy 307 in 224ms (compile: 218ms, render: 6ms)
+ GET /auth?error=google_access_denied 200 in 40ms (compile: 3ms, render: 37ms)
+ GET /api/auth/google/start 307 in 7ms (compile: 3ms, render: 4ms)
+ GET /auth?error=google_access_denied 200 in 40ms (compile: 5ms, render: 35ms)
+ GET /api/auth/google/start 307 in 7ms (compile: 3ms, render: 4ms)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].user.findUnique()` invocation in
+C:\Users\terje\workout agent\.next\dev\server\chunks\[root-of-the-server]__5b5935d3._.js:613:153
+
+  610 if (!email || claims.email_verified !== true) {
+  611     return clearAndRedirect("google_email_unverified");
+  612 }
+→ 613 let user = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].user.findUnique(
+error: Error validating datasource `db`: the URL must start with the protocol `postgresql://` or `postgres://`.
+  -->  schema.prisma:7
+   | 
+ 6 |   provider = "postgresql"
+ 7 |   url      = env("DATABASE_URL")
+   | 
+
+Validation Error Count: 1
+ GET /api/auth/google/callback?state=DZc5eR63ou4DIeXTBablM3iWqlpQoT2U&iss=https%3A%2F%2Faccounts.google.com&code=4%2F0AfrIepAAA-DzLos4m59g-2q1N8eqRVY7FFLJxLvI2sPVpzyv3US4v5YeCJSRNLXZZN0fHA&scope=email+profile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email+openid&authuser=0&prompt=consent 307 in 444ms (compile: 3ms, render: 441ms)
+ GET /auth?error=google_callback_failed 200 in 37ms (compile: 4ms, render: 33ms)
+ GET /api/auth/google/start 307 in 8ms (compile: 3ms, render: 5ms)
+  Reload env: .env
+[?25h

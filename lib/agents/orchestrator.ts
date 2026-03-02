@@ -10,6 +10,7 @@ import { NutritionAgent, runNutritionDeterministic } from "@/lib/agents/nutritio
 import { DocumentRagAgent, retrieveDocumentSnippets } from "@/lib/agents/documentRagAgent";
 import { AnalyticsAgent, summarizeAnalytics } from "@/lib/agents/analyticsAgent";
 import { SessionTuningAgent, tuneSessionPlanDeterministic } from "@/lib/agents/sessionTuningAgent";
+import { buildPlannerExecution, deterministicExecution } from "@/lib/agents/execution";
 import type { OnboardingPipelineResult } from "@/lib/agents/contracts";
 import { isAgentOrchestrationEnabled } from "@/lib/agents/runtime";
 import { parseGoalText } from "@/lib/parsers/goalParser";
@@ -181,6 +182,7 @@ export class AgentOrchestrator {
       : {
           goalProfile: parseGoalText(rawText),
           refinements: ["Agent orchestration disabled: deterministic parser path used."],
+          requestExecution: deterministicExecution(),
         };
     const intakeResult = {
       ...baseIntakeResult,
@@ -213,6 +215,7 @@ export class AgentOrchestrator {
             goalProfile: intakeResult.goalProfile,
             weekStartDate,
           }),
+          requestExecution: deterministicExecution(),
         };
     const availableExercises = await prisma.exercise.findMany();
     const workouts = agentModeEnabled
@@ -229,7 +232,13 @@ export class AgentOrchestrator {
             availableExercises,
             ragSnippets: rag.snippets,
           }),
+          requestExecution: deterministicExecution(),
         };
+    const requestExecution = buildPlannerExecution({
+      intake: intakeResult.requestExecution,
+      scheduler: schedulerResult.requestExecution,
+      workoutCoach: workouts.requestExecution,
+    });
     const layoutFeedback = buildLayoutFeedback(schedulerResult.days);
     const constraintFeedback = buildConstraintFeedback(intakeResult.goalProfile);
 
@@ -279,6 +288,7 @@ export class AgentOrchestrator {
             constraintFeedback,
             ptFeedback,
             generatedAt: generatedAtIso,
+            requestExecution,
           },
         },
       });
@@ -321,7 +331,10 @@ export class AgentOrchestrator {
           durationMinutes: day.durationMinutes,
           isRestDay: day.isRestDay,
           sessionPlan: coachPlan
-            ? ({ exercises: coachPlan.exercises } as Prisma.InputJsonValue)
+            ? ({
+                exercises: coachPlan.exercises,
+                requestExecution: workouts.requestExecution,
+              } as Prisma.InputJsonValue)
             : Prisma.JsonNull,
         },
         update: {
@@ -331,7 +344,10 @@ export class AgentOrchestrator {
           durationMinutes: day.durationMinutes,
           isRestDay: day.isRestDay,
           sessionPlan: coachPlan
-            ? ({ exercises: coachPlan.exercises } as Prisma.InputJsonValue)
+            ? ({
+                exercises: coachPlan.exercises,
+                requestExecution: workouts.requestExecution,
+              } as Prisma.InputJsonValue)
             : Prisma.JsonNull,
         },
       });
@@ -343,6 +359,7 @@ export class AgentOrchestrator {
       scheduler: schedulerResult,
       workouts,
       week: dayPlans,
+      requestExecution,
     };
   }
 
@@ -393,6 +410,29 @@ export class AgentOrchestrator {
       rawText,
       pantryItems,
       goalProfile,
+      generateMealIdeas: false,
+    };
+
+    if (!isAgentOrchestrationEnabled()) {
+      return runNutritionDeterministic(payload);
+    }
+    return this.nutrition.run(userId, payload);
+  }
+
+  async runMealIdeas(userId: string, mealIdeaQuery?: string) {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const pantryItems = await prisma.pantryItem.findMany({ where: { userId } });
+    const goalProfile = await prisma.goalProfile.findFirst({
+      where: { userId, isActive: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const payload = {
+      user,
+      pantryItems,
+      goalProfile,
+      mealIdeaQuery,
+      generateMealIdeas: true,
     };
 
     if (!isAgentOrchestrationEnabled()) {

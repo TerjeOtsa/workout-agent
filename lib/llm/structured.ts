@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  aiExecution,
+  configuredLlmProviderLabel,
+  deterministicExecution,
+  normalizeProviderLabel,
+} from "@/lib/agents/execution";
+import type { AgentRequestExecution } from "@/lib/agents/contracts";
 import { getLlmProvider, loadPrompt } from "@/lib/llm/config";
 
 function extractJsonCandidate(text: string) {
@@ -38,6 +45,30 @@ export async function generateStructuredOutput<T>({
   temperature?: number;
   maxOutputTokens?: number;
 }) {
+  const result = await generateStructuredOutputWithTrace({
+    promptFileName,
+    userPrompt,
+    schema,
+    temperature,
+    maxOutputTokens,
+  });
+  return result.data;
+}
+
+export async function generateStructuredOutputWithTrace<T>({
+  promptFileName,
+  userPrompt,
+  schema,
+  temperature = 0.2,
+  maxOutputTokens = 1400,
+}: {
+  promptFileName: string;
+  userPrompt: string;
+  schema: z.ZodType<T>;
+  temperature?: number;
+  maxOutputTokens?: number;
+}): Promise<{ data: T | null; requestExecution: AgentRequestExecution }> {
+  const attemptedProviderLabel = configuredLlmProviderLabel();
   try {
     const provider = getLlmProvider();
     const systemPrompt = await loadPrompt(promptFileName);
@@ -63,16 +94,43 @@ export async function generateStructuredOutput<T>({
 
     const candidate = extractJsonCandidate(response.text);
     if (!candidate) {
-      return null;
+      return {
+        data: null,
+        requestExecution: deterministicExecution({
+          attemptedAi: true,
+          attemptedProviderLabel,
+          fallbackUsed: true,
+          fallbackReason: "The AI response did not include usable JSON.",
+        }),
+      };
     }
 
     const parsed = JSON.parse(candidate) as unknown;
     const result = schema.safeParse(parsed);
     if (!result.success) {
-      return null;
+      return {
+        data: null,
+        requestExecution: deterministicExecution({
+          attemptedAi: true,
+          attemptedProviderLabel,
+          fallbackUsed: true,
+          fallbackReason: "The AI response did not match the expected format.",
+        }),
+      };
     }
-    return result.data;
-  } catch {
-    return null;
+    return {
+      data: result.data,
+      requestExecution: aiExecution(normalizeProviderLabel(response.provider)),
+    };
+  } catch (error) {
+    return {
+      data: null,
+      requestExecution: deterministicExecution({
+        attemptedAi: true,
+        attemptedProviderLabel,
+        fallbackUsed: true,
+        fallbackReason: error instanceof Error ? error.message : "Unknown AI provider error.",
+      }),
+    };
   }
 }

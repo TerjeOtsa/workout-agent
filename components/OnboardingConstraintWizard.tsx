@@ -29,16 +29,16 @@ const PRIMARY_GOAL_OPTIONS = ["strength", "hypertrophy", "endurance", "rehab", "
 const FOCUS_AREA_OPTIONS = ["legs", "glutes", "back", "chest", "shoulders", "arms", "core"] as const;
 
 const STEP_DEFS = [
-  { id: "frequency", title: "Frequency", helper: "Set how many training days per week you can realistically hit." },
-  { id: "split", title: "Split", helper: "Pick a split or leave it on parsed mode from your natural-language goal." },
-  { id: "duration", title: "Session Length", helper: "Set your session cap so plans fit your actual schedule." },
-  { id: "equipment", title: "Equipment", helper: "Add equipment and constraints one item at a time." },
-  { id: "primaryGoals", title: "Primary Goal", helper: "Choose one or more goals to steer progression style." },
-  { id: "focusAreas", title: "Focus Areas", helper: "Choose body areas to prioritize in weekly programming." },
-  { id: "likedExercises", title: "Liked Exercises", helper: "Add exercises you want more of." },
-  { id: "dislikedExercises", title: "Disliked Exercises", helper: "Add exercises to avoid or minimize." },
-  { id: "injuries", title: "Injuries", helper: "Add known injuries so safety constraints can apply." },
-  { id: "painMentions", title: "Pain Mentions", helper: "Add recurring pain triggers to inform safer substitutions." },
+  { id: "frequency", title: "Frequency", helper: "How many days can you realistically train?" },
+  { id: "split", title: "Split", helper: "Pick a split or let the planner infer one." },
+  { id: "duration", title: "Session length", helper: "Keep sessions inside the time you actually have." },
+  { id: "equipment", title: "Equipment", helper: "Add gear and equipment limits one item at a time." },
+  { id: "primaryGoals", title: "Primary goal", helper: "This changes exercise selection and progression style." },
+  { id: "focusAreas", title: "Focus areas", helper: "Choose where extra volume should go." },
+  { id: "likedExercises", title: "Liked exercises", helper: "Add lifts you want more of." },
+  { id: "dislikedExercises", title: "Exercises to avoid", helper: "Add lifts the planner should filter or minimize." },
+  { id: "injuries", title: "Injuries", helper: "Stored so safer substitutions can be applied." },
+  { id: "painMentions", title: "Pain triggers", helper: "Examples: knee pain on squats, shoulder pain overhead." },
 ] as const;
 
 type StepId = (typeof STEP_DEFS)[number]["id"];
@@ -80,6 +80,23 @@ function dedupe(values: string[]) {
   return result;
 }
 
+function StepChip({ label, active, completed }: { label: string; active: boolean; completed: boolean }) {
+  return (
+    <div
+      className={cn(
+        "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+        active
+          ? "border-teal-300/40 bg-teal-300/18 text-teal-100"
+          : completed
+            ? "border-white/12 bg-white/6 text-soft"
+            : "border-white/10 bg-transparent text-muted",
+      )}
+    >
+      {label}
+    </div>
+  );
+}
+
 function ChipInput({
   title,
   helper,
@@ -114,21 +131,21 @@ function ChipInput({
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-semibold text-slate-900">{title}</p>
-      <p className="text-xs text-slate-600">{helper}</p>
+    <div className="space-y-3">
+      <div>
+        <p className="text-sm font-semibold text-main">{title}</p>
+        <p className="mt-1 text-sm leading-6 text-muted">{helper}</p>
+      </div>
+
       <div className="flex flex-wrap gap-2">
         {items.length > 0 ? (
           items.map((item) => (
-            <span
-              key={item}
-              className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-2 py-1 text-xs font-medium text-teal-900"
-            >
+            <span key={item} className="chip chip-accent">
               {item}
               <button
                 type="button"
                 onClick={() => onRemoveItem(item)}
-                className="rounded-full border border-teal-300 px-1 text-[10px] font-semibold text-teal-800 hover:bg-teal-100"
+                className="rounded-full border border-teal-200/30 px-1.5 py-0.5 text-[10px] font-semibold text-teal-50 hover:bg-white/10"
                 aria-label={`Remove ${item}`}
               >
                 x
@@ -136,9 +153,10 @@ function ChipInput({
             </span>
           ))
         ) : (
-          <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-500">No items added yet.</span>
+          <span className="chip">No items added yet</span>
         )}
       </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={inputValue}
@@ -150,17 +168,13 @@ function ChipInput({
             }
           }}
           placeholder={placeholder}
-          className="min-w-[220px] flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
+          className="min-w-[220px] flex-1 px-3 py-3 text-sm"
         />
-        <button
-          type="button"
-          onClick={submitCurrentValue}
-          disabled={!canAdd}
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-400"
-        >
+        <button type="button" onClick={submitCurrentValue} disabled={!canAdd} className="btn-secondary px-4 py-3">
           Add
         </button>
       </div>
+
       {filteredSuggestions.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {filteredSuggestions.map((suggestion) => (
@@ -168,7 +182,7 @@ function ChipInput({
               key={suggestion}
               type="button"
               onClick={() => onAddItem(suggestion)}
-              className="rounded-full border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
+              className="chip hover:bg-white/10"
             >
               {suggestion}
             </button>
@@ -219,7 +233,7 @@ export function OnboardingConstraintWizard({
     [exerciseSuggestions],
   );
 
-  const completedCount = useMemo(() => {
+  const completedLookup = useMemo(() => {
     const checks: Record<StepId, boolean> = {
       frequency: Boolean(frequencyMin.trim() || frequencyMax.trim()),
       split: Boolean(preferredSplit),
@@ -233,7 +247,7 @@ export function OnboardingConstraintWizard({
       painMentions: painMentions.length > 0,
     };
 
-    return STEP_DEFS.reduce((count, step) => (checks[step.id] ? count + 1 : count), 0);
+    return checks;
   }, [
     dislikedExercises.length,
     equipment.length,
@@ -248,6 +262,7 @@ export function OnboardingConstraintWizard({
     sessionMinutes,
   ]);
 
+  const completedCount = STEP_DEFS.reduce((count, step) => (completedLookup[step.id] ? count + 1 : count), 0);
   const progressPercent = Math.round((completedCount / STEP_DEFS.length) * 100);
   const activeStep = STEP_DEFS[stepIndex];
   const atFirstStep = stepIndex === 0;
@@ -278,7 +293,7 @@ export function OnboardingConstraintWizard({
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+    <div className="space-y-4 rounded-2xl border border-white/10 bg-white/4 p-4">
       <input type="hidden" name="frequencyMin" value={frequencyMin} />
       <input type="hidden" name="frequencyMax" value={frequencyMax} />
       <input type="hidden" name="preferredSplit" value={preferredSplit} />
@@ -306,214 +321,235 @@ export function OnboardingConstraintWizard({
         <input key={`pain-${index}-${item}`} type="hidden" name="painMentions" value={item} />
       ))}
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-slate-900">Constraint Wizard</p>
-          <p className="text-xs text-slate-600">Step {stepIndex + 1} of {STEP_DEFS.length}</p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="section-kicker">Planner constraints</p>
+            <p className="mt-1 text-sm font-semibold text-main">
+              Step {stepIndex + 1} of {STEP_DEFS.length}: {activeStep.title}
+            </p>
+          </div>
+          <p className="text-xs font-medium text-muted">{progressPercent}% filled</p>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+        <div className="h-2 overflow-hidden rounded-full bg-white/8">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-teal-600 to-cyan-500 transition-[width] duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-teal-400 via-cyan-400 to-sky-400 transition-[width] duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
-        <p className="text-xs text-slate-600">{progressPercent}% complete ({completedCount}/{STEP_DEFS.length} constraints filled)</p>
+        <div className="flex flex-wrap gap-2">
+          {STEP_DEFS.map((step, index) => (
+            <button key={step.id} type="button" onClick={() => setStepIndex(index)}>
+              <StepChip label={step.title} active={index === stepIndex} completed={completedLookup[step.id]} />
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <p className="text-sm font-semibold text-slate-900">{activeStep.title}</p>
-        <p className="mb-3 text-xs text-slate-600">{activeStep.helper}</p>
+      <div className="rounded-2xl border border-white/10 bg-slate-950/35 p-4">
+        <p className="text-sm font-semibold text-main">{activeStep.title}</p>
+        <p className="mt-1 text-sm leading-6 text-muted">{activeStep.helper}</p>
 
-        {activeStep.id === "frequency" ? (
-          <div className="grid gap-3 md:grid-cols-2">
+        <div className="mt-4">
+          {activeStep.id === "frequency" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
+                  Minimum days
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={7}
+                  value={frequencyMin}
+                  onChange={(event) => setFrequencyMin(event.target.value)}
+                  className="w-full px-3 py-3 text-sm"
+                  placeholder="e.g. 4"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
+                  Maximum days
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={7}
+                  value={frequencyMax}
+                  onChange={(event) => setFrequencyMax(event.target.value)}
+                  className="w-full px-3 py-3 text-sm"
+                  placeholder="e.g. 6"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {activeStep.id === "split" ? (
             <label className="block">
-              <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-600">Frequency Min</span>
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
+                Preferred split
+              </span>
+              <select
+                value={preferredSplit}
+                onChange={(event) => setPreferredSplit(event.target.value as SplitOverrideValue)}
+                className="w-full px-3 py-3 text-sm"
+              >
+                <option value="">Use parsed split from goal text</option>
+                <option value="AUTO">Force auto split</option>
+                <option value="PPL">PPL</option>
+                <option value="UPPER_LOWER">Upper / Lower</option>
+                <option value="FULL_BODY">Full Body</option>
+              </select>
+            </label>
+          ) : null}
+
+          {activeStep.id === "duration" ? (
+            <label className="block max-w-xs">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
+                Session minutes
+              </span>
               <input
                 type="number"
-                min={1}
-                max={7}
-                value={frequencyMin}
-                onChange={(event) => setFrequencyMin(event.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                placeholder="e.g. 4"
+                min={20}
+                max={180}
+                value={sessionMinutes}
+                onChange={(event) => setSessionMinutes(event.target.value)}
+                className="w-full px-3 py-3 text-sm"
+                placeholder="e.g. 45"
               />
             </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-600">Frequency Max</span>
-              <input
-                type="number"
-                min={1}
-                max={7}
-                value={frequencyMax}
-                onChange={(event) => setFrequencyMax(event.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                placeholder="e.g. 6"
-              />
-            </label>
-          </div>
-        ) : null}
+          ) : null}
 
-        {activeStep.id === "split" ? (
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-600">Preferred Split</span>
-            <select
-              value={preferredSplit}
-              onChange={(event) => setPreferredSplit(event.target.value as SplitOverrideValue)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            >
-              <option value="">Use parsed split from goal text</option>
-              <option value="AUTO">Force auto split</option>
-              <option value="PPL">PPL</option>
-              <option value="UPPER_LOWER">Upper / Lower</option>
-              <option value="FULL_BODY">Full Body</option>
-            </select>
-          </label>
-        ) : null}
-
-        {activeStep.id === "duration" ? (
-          <label className="block max-w-xs">
-            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-600">Session Minutes</span>
-            <input
-              type="number"
-              min={20}
-              max={180}
-              value={sessionMinutes}
-              onChange={(event) => setSessionMinutes(event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              placeholder="e.g. 45"
+          {activeStep.id === "equipment" ? (
+            <ChipInput
+              title="Equipment and constraints"
+              helper="Examples: home gym, dumbbells, no machines, cable, barbell."
+              placeholder="Type equipment and press Enter"
+              items={equipment}
+              inputValue={equipmentInput}
+              onInputValueChange={setEquipmentInput}
+              onAddItem={(value) => addToList(value, setEquipment)}
+              onRemoveItem={(value) => removeFromList(value, setEquipment)}
+              suggestions={equipmentSuggestionList}
             />
-          </label>
-        ) : null}
+          ) : null}
 
-        {activeStep.id === "equipment" ? (
-          <ChipInput
-            title="Equipment & constraints"
-            helper="Examples: home gym, dumbbells, no machines, cable, barbell."
-            placeholder="Type equipment and press Enter"
-            items={equipment}
-            inputValue={equipmentInput}
-            onInputValueChange={setEquipmentInput}
-            onAddItem={(value) => addToList(value, setEquipment)}
-            onRemoveItem={(value) => removeFromList(value, setEquipment)}
-            suggestions={equipmentSuggestionList}
-          />
-        ) : null}
-
-        {activeStep.id === "primaryGoals" ? (
-          <div className="space-y-2">
-            <p className="text-xs text-slate-600">Select one or more:</p>
-            <div className="flex flex-wrap gap-2">
-              {PRIMARY_GOAL_OPTIONS.map((option) => {
-                const selected = primaryGoals.some((goal) => normalizeKey(goal) === normalizeKey(option));
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => toggleOption(option, setPrimaryGoals)}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                      selected
-                        ? "border-teal-300 bg-teal-600 text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100",
-                    )}
-                  >
-                    {option.replaceAll("_", " ")}
-                  </button>
-                );
-              })}
+          {activeStep.id === "primaryGoals" ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">Choose one or more goals.</p>
+              <div className="flex flex-wrap gap-2">
+                {PRIMARY_GOAL_OPTIONS.map((option) => {
+                  const selected = primaryGoals.some((goal) => normalizeKey(goal) === normalizeKey(option));
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => toggleOption(option, setPrimaryGoals)}
+                      className={cn(
+                        "rounded-full border px-3 py-2 text-xs font-semibold transition-colors",
+                        selected
+                          ? "border-teal-300/40 bg-teal-300/18 text-teal-100"
+                          : "border-white/10 bg-white/5 text-soft hover:bg-white/10",
+                      )}
+                    >
+                      {option.replaceAll("_", " ")}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {activeStep.id === "focusAreas" ? (
-          <div className="space-y-2">
-            <p className="text-xs text-slate-600">Select one or more:</p>
-            <div className="flex flex-wrap gap-2">
-              {FOCUS_AREA_OPTIONS.map((option) => {
-                const selected = focusAreas.some((goal) => normalizeKey(goal) === normalizeKey(option));
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => toggleOption(option, setFocusAreas)}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                      selected
-                        ? "border-teal-300 bg-teal-600 text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100",
-                    )}
-                  >
-                    {option}
-                  </button>
-                );
-              })}
+          {activeStep.id === "focusAreas" ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">Choose where you want extra attention.</p>
+              <div className="flex flex-wrap gap-2">
+                {FOCUS_AREA_OPTIONS.map((option) => {
+                  const selected = focusAreas.some((goal) => normalizeKey(goal) === normalizeKey(option));
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => toggleOption(option, setFocusAreas)}
+                      className={cn(
+                        "rounded-full border px-3 py-2 text-xs font-semibold transition-colors",
+                        selected
+                          ? "border-teal-300/40 bg-teal-300/18 text-teal-100"
+                          : "border-white/10 bg-white/5 text-soft hover:bg-white/10",
+                      )}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {activeStep.id === "likedExercises" ? (
-          <ChipInput
-            title="Liked exercises"
-            helper="These are prioritized when generating sessions."
-            placeholder="Type an exercise you like"
-            items={likedExercises}
-            inputValue={likedInput}
-            onInputValueChange={setLikedInput}
-            onAddItem={(value) => addToList(value, setLikedExercises)}
-            onRemoveItem={(value) => removeFromList(value, setLikedExercises)}
-            suggestions={exerciseSuggestionList}
-          />
-        ) : null}
+          {activeStep.id === "likedExercises" ? (
+            <ChipInput
+              title="Liked exercises"
+              helper="These are prioritized when the week and sessions are generated."
+              placeholder="Type an exercise you like"
+              items={likedExercises}
+              inputValue={likedInput}
+              onInputValueChange={setLikedInput}
+              onAddItem={(value) => addToList(value, setLikedExercises)}
+              onRemoveItem={(value) => removeFromList(value, setLikedExercises)}
+              suggestions={exerciseSuggestionList}
+            />
+          ) : null}
 
-        {activeStep.id === "dislikedExercises" ? (
-          <ChipInput
-            title="Disliked exercises"
-            helper="These are filtered out or deprioritized."
-            placeholder="Type an exercise to avoid"
-            items={dislikedExercises}
-            inputValue={dislikedInput}
-            onInputValueChange={setDislikedInput}
-            onAddItem={(value) => addToList(value, setDislikedExercises)}
-            onRemoveItem={(value) => removeFromList(value, setDislikedExercises)}
-            suggestions={exerciseSuggestionList}
-          />
-        ) : null}
+          {activeStep.id === "dislikedExercises" ? (
+            <ChipInput
+              title="Exercises to avoid"
+              helper="These are filtered out or replaced when possible."
+              placeholder="Type an exercise to avoid"
+              items={dislikedExercises}
+              inputValue={dislikedInput}
+              onInputValueChange={setDislikedInput}
+              onAddItem={(value) => addToList(value, setDislikedExercises)}
+              onRemoveItem={(value) => removeFromList(value, setDislikedExercises)}
+              suggestions={exerciseSuggestionList}
+            />
+          ) : null}
 
-        {activeStep.id === "injuries" ? (
-          <ChipInput
-            title="Injuries"
-            helper="Add injuries one by one (example: left knee, lower back)."
-            placeholder="Type injury context"
-            items={injuries}
-            inputValue={injuryInput}
-            onInputValueChange={setInjuryInput}
-            onAddItem={(value) => addToList(value, setInjuries)}
-            onRemoveItem={(value) => removeFromList(value, setInjuries)}
-            suggestions={[]}
-          />
-        ) : null}
+          {activeStep.id === "injuries" ? (
+            <ChipInput
+              title="Injuries"
+              helper="Examples: left knee, lower back, right shoulder."
+              placeholder="Type injury context"
+              items={injuries}
+              inputValue={injuryInput}
+              onInputValueChange={setInjuryInput}
+              onAddItem={(value) => addToList(value, setInjuries)}
+              onRemoveItem={(value) => removeFromList(value, setInjuries)}
+              suggestions={[]}
+            />
+          ) : null}
 
-        {activeStep.id === "painMentions" ? (
-          <ChipInput
-            title="Pain mentions"
-            helper="Add pain triggers (example: knee pain on squats)."
-            placeholder="Type pain mention"
-            items={painMentions}
-            inputValue={painInput}
-            onInputValueChange={setPainInput}
-            onAddItem={(value) => addToList(value, setPainMentions)}
-            onRemoveItem={(value) => removeFromList(value, setPainMentions)}
-            suggestions={[]}
-          />
-        ) : null}
+          {activeStep.id === "painMentions" ? (
+            <ChipInput
+              title="Pain triggers"
+              helper="Add recurring patterns so the planner can be more conservative."
+              placeholder="Type pain mention"
+              items={painMentions}
+              inputValue={painInput}
+              onInputValueChange={setPainInput}
+              onAddItem={(value) => addToList(value, setPainMentions)}
+              onRemoveItem={(value) => removeFromList(value, setPainMentions)}
+              suggestions={[]}
+            />
+          ) : null}
+        </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
           disabled={atFirstStep}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-secondary px-4 py-2.5"
         >
           Back
         </button>
@@ -521,9 +557,9 @@ export function OnboardingConstraintWizard({
           type="button"
           onClick={() => setStepIndex((current) => Math.min(STEP_DEFS.length - 1, current + 1))}
           disabled={atLastStep}
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-500"
+          className="btn-primary px-4 py-2.5"
         >
-          {atLastStep ? "All Steps Reached" : "Next Constraint"}
+          {atLastStep ? "All steps reached" : "Next constraint"}
         </button>
       </div>
     </div>

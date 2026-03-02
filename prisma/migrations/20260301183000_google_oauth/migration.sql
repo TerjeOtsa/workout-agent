@@ -1,0 +1,2 @@
+-- No-op migration.
+-- Google OAuth fields were folded into the Postgres baseline migration.

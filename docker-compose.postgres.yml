@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: overload-coach-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: overload_coach
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - overload_coach_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  overload_coach_postgres_data:

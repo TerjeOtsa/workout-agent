@@ -4,9 +4,9 @@ This checklist is ordered by impact and risk reduction for a real public launch.
 
 ## P0: Must Complete Before Public Release
 
-1. **Replace SQLite in production**
+1. **Provision production data services**
 - Use managed Postgres (Neon, Supabase, RDS, Railway, etc.).
-- Keep SQLite for local dev only.
+- Use object storage for uploaded health documents (R2, S3, MinIO, etc.).
 - Add migration and rollback runbooks for deploys.
 
 2. **Harden authentication**
@@ -25,7 +25,7 @@ This checklist is ordered by impact and risk reduction for a real public launch.
 
 5. **Data safety**
 - Daily DB backup + restore test.
-- Upload folder backup policy.
+- Object storage backup/retention policy.
 - Retention policy for logs and files.
 
 6. **Privacy and safety guardrails**

@@ -1,5 +1,6 @@
 import { SessionStatus } from "@prisma/client";
 import { differenceInCalendarDays, isSameDay, startOfDay } from "date-fns";
+import type { AgentRequestExecution } from "@/lib/agents/contracts";
 import { prisma } from "@/lib/prisma";
 import { estimateE1RM, estimateTopSetE1RM } from "@/lib/overload/e1rm";
 
@@ -9,6 +10,11 @@ export type SessionPlanExercise = {
   prescribedRepRange: string;
   prescribedRpe: number;
   notes?: string;
+};
+
+export type SessionPlanMetadata = {
+  requestExecution?: AgentRequestExecution;
+  tuningSummary?: string;
 };
 
 type WorkoutStreakState = {
@@ -31,6 +37,25 @@ export function parseSessionPlan(sessionPlan: unknown): SessionPlanExercise[] {
       typeof candidate.prescribedRepRange === "string"
     );
   });
+}
+
+export function parseSessionPlanMetadata(sessionPlan: unknown): SessionPlanMetadata {
+  if (!sessionPlan || typeof sessionPlan !== "object") {
+    return {};
+  }
+
+  const candidate = sessionPlan as {
+    requestExecution?: AgentRequestExecution;
+    tuningSummary?: unknown;
+  };
+
+  return {
+    requestExecution:
+      candidate.requestExecution && typeof candidate.requestExecution === "object"
+        ? candidate.requestExecution
+        : undefined,
+    tuningSummary: typeof candidate.tuningSummary === "string" ? candidate.tuningSummary : undefined,
+  };
 }
 
 export function computeNextWorkoutStreak(state: WorkoutStreakState, completionDate: Date) {
@@ -146,12 +171,19 @@ export async function startWorkoutSessionForDayPlan(userId: string, dayPlanId: s
   });
 }
 
-export async function updateDayPlanSessionPlan(userId: string, dayPlanId: string, exercises: SessionPlanExercise[]) {
+export async function updateDayPlanSessionPlan(
+  userId: string,
+  dayPlanId: string,
+  exercises: SessionPlanExercise[],
+  metadata?: SessionPlanMetadata,
+) {
   return prisma.calendarDayPlan.updateMany({
     where: { id: dayPlanId, userId },
     data: {
       sessionPlan: {
         exercises,
+        ...(metadata?.requestExecution ? { requestExecution: metadata.requestExecution } : {}),
+        ...(metadata?.tuningSummary ? { tuningSummary: metadata.tuningSummary } : {}),
       },
     },
   });

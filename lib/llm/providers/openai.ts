@@ -383,6 +383,11 @@ export class OpenAiProvider implements LlmProvider {
       }
 
       return { response, data };
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw new Error(`OpenAI request timed out after ${this.timeoutMs} ms.`);
+      }
+      throw error;
     } finally {
       clearTimeout(timeoutHandle);
     }

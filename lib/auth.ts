@@ -99,7 +99,8 @@ export async function setSessionCookie(token: string) {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: "strict",
+    // OAuth callbacks arrive through a cross-site redirect, so Strict breaks the first app redirect after login.
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     priority: "high",
     path: "/",

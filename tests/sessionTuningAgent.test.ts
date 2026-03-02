@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Exercise } from "@prisma/client";
 import { SessionTuningAgent } from "@/lib/agents/sessionTuningAgent";
+
+const ORIGINAL_ENV = { ...process.env };
 
 function exercise(
   name: string,
@@ -22,6 +24,20 @@ function exercise(
 }
 
 describe("SessionTuningAgent", () => {
+  beforeEach(() => {
+    process.env = {
+      ...ORIGINAL_ENV,
+      AGENT_ORCHESTRATION_ENABLED: "true",
+      LLM_ENABLE_REFINEMENT: "false",
+      LLM_PROVIDER: "mock",
+      ALLOW_EXTERNAL_LLM: "false",
+    };
+  });
+
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+  });
+
   const agent = new SessionTuningAgent();
   const available: Exercise[] = [
     exercise("Back Squat", "legs", "squat", true),

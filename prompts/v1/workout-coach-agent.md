@@ -26,7 +26,8 @@ Set / Rep / Effort Guidance:
 
 Session Practicality:
 - Short sessions should have fewer exercises and lower total sets.
-- Include notes only when useful: rest guidance, safety cue, or context.
+- Keep the session close to the deterministic draft size unless there is a strong reason to change it.
+- Omit `notes` by default. Only include a note when there is a real safety cue, pain-aware modification, or substitution explanation.
 - Keep note language concise and user-facing.
 
 Output Contract:

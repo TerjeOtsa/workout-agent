@@ -1,19 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { buildPantryMealPlan, generateMealVariants, parseMealLog } from "@/lib/nutrition/parser";
+import { buildPantryMealIdeas, generateMealVariants, parseMealLog } from "@/lib/nutrition/parser";
 
-describe("nutrition pantry meal plan", () => {
-  it("returns clickable recipe keys and structured recipes", () => {
-    const plan = buildPantryMealPlan(
-      [{ name: "eggs" }, { name: "chicken breast" }, { name: "rice" }, { name: "spinach" }],
+describe("nutrition pantry meal helper", () => {
+  it("returns varied pantry-driven recipe ideas instead of a fixed weekly plan", () => {
+    const ideas = buildPantryMealIdeas(
+      [
+        { name: "eggs" },
+        { name: "chicken breast" },
+        { name: "rice" },
+        { name: "pasta" },
+        { name: "spinach" },
+        { name: "greek yogurt" },
+        { name: "tortillas" },
+      ],
       "MAINTAIN",
     );
 
-    expect(plan.weeklyPlan.length).toBe(7);
-    expect(plan.weeklyPlan[0]?.meals.breakfast.recipeKey).toBeTruthy();
-    expect(plan.weeklyPlan[0]?.meals.lunch.recipeKey).toBeTruthy();
-    expect(plan.recipes.length).toBeGreaterThan(0);
-    expect(plan.recipes[0]?.ingredients.length).toBeGreaterThan(0);
-    expect(plan.recipes[0]?.method.length).toBeGreaterThan(0);
+    expect(ideas.suggestions.length).toBeGreaterThan(3);
+    expect(new Set(ideas.suggestions.map((idea) => idea.title)).size).toBe(ideas.suggestions.length);
+    expect(ideas.suggestions.every((idea) => idea.ingredients.length >= 3)).toBe(true);
+    expect(ideas.suggestions.every((idea) => idea.pantryCoverage >= 0)).toBe(true);
+  });
+
+  it("biases ideas based on the helper query", () => {
+    const ideas = buildPantryMealIdeas(
+      [
+        { name: "eggs" },
+        { name: "rice" },
+        { name: "spinach" },
+        { name: "greek yogurt" },
+        { name: "banana" },
+        { name: "protein powder" },
+      ],
+      "MAINTAIN",
+      "fast breakfast",
+    );
+
+    expect(ideas.note.toLowerCase()).toContain("fast breakfast");
+    expect(ideas.suggestions[0]?.mealType).toBe("breakfast");
   });
 
   it("parses grams and cup/tbsp units with reasonable macros", () => {
@@ -30,11 +54,12 @@ describe("nutrition pantry meal plan", () => {
   });
 
   it("creates pantry-aware meal optimization variants", () => {
-    const plan = buildPantryMealPlan(
+    const ideas = buildPantryMealIdeas(
       [{ name: "eggs" }, { name: "rice" }, { name: "frozen vegetables" }, { name: "greek yogurt" }],
       "MAINTAIN",
+      "cheap lunch",
     );
-    const recipe = plan.recipes[0];
+    const recipe = ideas.suggestions[0];
     expect(recipe).toBeTruthy();
     if (!recipe) {
       return;

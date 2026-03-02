@@ -1,21 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
 
-export function LogoutButton() {
+type LogoutButtonProps = {
+  className?: string;
+  label?: string;
+};
+
+export function LogoutButton({ className, label = "Log out" }: LogoutButtonProps) {
   const router = useRouter();
 
   return (
     <button
       type="button"
-      className="rounded-md border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800/80"
+      className={cn("btn-secondary px-3 py-2", className)}
       onClick={async () => {
         await fetch("/api/auth/logout", { method: "POST" });
         router.push("/auth");
         router.refresh();
       }}
     >
-      Log out
+      {label}
     </button>
   );
 }

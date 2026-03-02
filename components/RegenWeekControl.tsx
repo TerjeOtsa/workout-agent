@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TaskProgress, WEEK_BUILD_PROGRESS_STEPS } from "@/components/FormActionStatus";
 
 type RegenWeekControlProps = {
   hasExistingWeek: boolean;
@@ -126,25 +127,30 @@ export function RegenWeekControl({
         type="button"
         onClick={onPrimaryClick}
         disabled={pending || remaining <= 0}
-        className="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-500"
+        className="btn-primary px-4 py-2.5"
       >
         {pending ? "Regenerating..." : hasExistingWeek ? "Regenerate Week" : "Generate Week"}
       </button>
-      <p className="text-xs text-slate-600">
+      <p className="text-xs text-muted">
         {remaining <= 0 ? `Daily limit reached (${used}/${limit}).` : `${remaining} of ${limit} regenerations left today.`}
       </p>
-      {message ? <p className="text-xs text-emerald-700">{message}</p> : null}
-      {error ? <p className="text-xs text-red-700">{error}</p> : null}
+      {message ? <p className="text-xs text-emerald-200">{message}</p> : null}
+      {error ? <p className="text-xs text-rose-200">{error}</p> : null}
+      <TaskProgress
+        active={pending}
+        title={hasExistingWeek ? "Rebuilding your week" : "Building your week"}
+        steps={WEEK_BUILD_PROGRESS_STEPS}
+      />
 
       {showConfirm ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/70 p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl">
-            <h3 className="text-base font-semibold text-slate-900">Recreate week plan?</h3>
-            <p className="mt-2 text-sm text-slate-700">
+        <div className="dialog-backdrop">
+          <div className="dialog-panel">
+            <h3 className="text-base font-semibold text-main">Recreate week plan?</h3>
+            <p className="mt-2 text-sm leading-6 text-soft">
               A week already exists in your calendar. Regenerating will recreate this week from today and may overwrite
               tuned session plans.
             </p>
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+            <label className="mt-3 flex items-center gap-2 text-sm text-soft">
               <input
                 type="checkbox"
                 checked={dontShowAgainChecked}
@@ -156,7 +162,7 @@ export function RegenWeekControl({
               <button
                 type="button"
                 onClick={() => setShowConfirm(false)}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                className="btn-secondary px-3 py-2"
               >
                 Cancel
               </button>
@@ -167,7 +173,7 @@ export function RegenWeekControl({
                   setShowConfirm(false);
                   setMessage("Week recreate warning disabled for today.");
                 }}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                className="btn-secondary px-3 py-2"
               >
                 Do Not Show Again Today
               </button>
@@ -175,7 +181,7 @@ export function RegenWeekControl({
                 type="button"
                 onClick={() => void runRegeneration(dontShowAgainChecked)}
                 disabled={pending}
-                className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-emerald-500"
+                className="btn-positive px-3 py-2"
               >
                 {pending ? "Recreating..." : "Recreate Week"}
               </button>

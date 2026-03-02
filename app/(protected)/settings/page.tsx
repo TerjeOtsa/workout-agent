@@ -69,44 +69,29 @@ export default async function SettingsPage() {
 
   return (
     <main className="space-y-4">
-      <Card title="User Profile" subtitle="Update your training and nutrition profile used to personalize your plans.">
+      <Card title="User Profile" subtitle="Update the data used to personalize calories, training time, and equipment.">
         <form action={updateSettingsAction} className="grid gap-4 lg:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Sex (optional)</span>
-            <input
-              name="sex"
-              defaultValue={user.sex ?? ""}
-              placeholder="male/female/other"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            />
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Sex (optional)</span>
+            <input name="sex" defaultValue={user.sex ?? ""} placeholder="male / female / other" className="w-full px-3 py-3 text-sm" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Age</span>
-            <input
-              name="age"
-              type="number"
-              min={0}
-              defaultValue={user.age ?? ""}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            />
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Age</span>
+            <input name="age" type="number" min={0} defaultValue={user.age ?? ""} className="w-full px-3 py-3 text-sm" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Height (cm)</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Height (cm)</span>
             <input
               name="heightCm"
               type="number"
               min={0}
               defaultValue={user.heightCm ?? ""}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="w-full px-3 py-3 text-sm"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Activity Level</span>
-            <select
-              name="activityLevel"
-              defaultValue={user.activityLevel}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            >
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Activity level</span>
+            <select name="activityLevel" defaultValue={user.activityLevel} className="w-full px-3 py-3 text-sm">
               {Object.values(ActivityLevel).map((level) => (
                 <option key={level} value={level}>
                   {level}
@@ -115,12 +100,8 @@ export default async function SettingsPage() {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Nutrition Goal</span>
-            <select
-              name="nutritionGoal"
-              defaultValue={user.nutritionGoal}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            >
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Nutrition goal</span>
+            <select name="nutritionGoal" defaultValue={user.nutritionGoal} className="w-full px-3 py-3 text-sm">
               {Object.values(UserGoal).map((goalValue) => (
                 <option key={goalValue} value={goalValue}>
                   {goalValue}
@@ -129,47 +110,49 @@ export default async function SettingsPage() {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Target Rate (kg/week)</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Target rate (kg/week)</span>
             <input
               name="targetRateKgPerWeek"
               type="number"
               step="0.05"
               defaultValue={user.targetRateKgPerWeek ?? ""}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="w-full px-3 py-3 text-sm"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Calorie Target Override</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Calorie target override</span>
             <input
               name="calorieTargetOverride"
               type="number"
               min={0}
               defaultValue={user.calorieTargetOverride ?? ""}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="w-full px-3 py-3 text-sm"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-600">Session Minutes</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Session minutes</span>
             <input
               name="sessionMinutes"
               type="number"
               min={20}
               defaultValue={goal?.sessionMinutes ?? 45}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="w-full px-3 py-3 text-sm"
             />
           </label>
           <label className="block lg:col-span-2">
-            <span className="mb-1 block text-sm text-slate-600">Equipment (separate items with commas)</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">Equipment list</span>
             <input
               name="equipment"
               defaultValue={(goal?.equipment as string[] | null)?.join(", ") ?? ""}
               placeholder="home gym, dumbbells, barbell"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="w-full px-3 py-3 text-sm"
             />
           </label>
-          <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-            Save Profile
-          </button>
+          <div className="lg:col-span-2">
+            <button type="submit" className="btn-primary">
+              Save profile
+            </button>
+          </div>
         </form>
       </Card>
     </main>

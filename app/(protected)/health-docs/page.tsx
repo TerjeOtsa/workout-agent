@@ -65,84 +65,76 @@ export default async function HealthDocsPage({
 
   return (
     <main className="space-y-4">
-      <Card
-        title="Health Documents"
-        subtitle="Upload reports or paste notes. Your training recommendations will use this context for safer adjustments."
-      >
-        <form action={uploadDocAction} className="space-y-2">
-          <input
-            name="title"
-            placeholder="Document title"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            required
-          />
-          <textarea
-            name="notes"
-            rows={3}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            placeholder="Paste text or markdown notes here"
-          />
-          <input
-            name="file"
-            type="file"
-            accept=".pdf,.txt,.md"
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-          />
-          <button type="submit" className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
-            Save
-          </button>
-        </form>
-        <p className="mt-2 text-xs text-slate-600">
-          This app does not diagnose medical conditions. If symptoms worsen or red flags appear, seek licensed medical
-          care.
-        </p>
+      <Card title="Health Notes" subtitle="Upload reports or paste notes so training guidance can stay conservative and context-aware.">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <form action={uploadDocAction} className="space-y-3">
+            <input name="title" placeholder="Document title" className="w-full px-3 py-3 text-sm" required />
+            <textarea
+              name="notes"
+              rows={4}
+              className="w-full px-3 py-3 text-sm leading-6"
+              placeholder="Paste text or markdown notes here"
+            />
+            <input name="file" type="file" accept=".pdf,.txt,.md" className="w-full px-3 py-3 text-sm" />
+            <button type="submit" className="btn-primary">
+              Save note
+            </button>
+          </form>
+          <div className="panel-soft p-4">
+            <p className="section-kicker">Safety reminder</p>
+            <p className="mt-2 text-sm leading-6 text-soft">
+              This app does not diagnose medical conditions. If symptoms worsen or red flags appear, stop training and
+              seek licensed medical care.
+            </p>
+          </div>
+        </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Stored Documents">
-          <div className="space-y-2">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)]">
+        <Card title="Stored documents" subtitle="Recent uploads and notes used as context.">
+          <div className="space-y-3">
             {docs.length > 0 ? (
               docs.map((doc) => (
-                <div key={doc.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                  <p className="font-medium">{doc.title}</p>
-                  <p className="text-xs text-slate-600">
+                <div key={doc.id} className="surface-row p-3">
+                  <p className="text-sm font-semibold text-main">{doc.title}</p>
+                  <p className="mt-1 text-xs text-muted">
                     Source: {formatSourceType(doc.sourceType)} | Added {formatDate(doc.createdAt)}
                   </p>
-                  <p className="mt-1 max-h-24 overflow-hidden text-xs text-slate-700">{doc.extractedText.slice(0, 420)}</p>
+                  <p className="mt-2 max-h-28 overflow-hidden text-sm leading-6 text-soft">{doc.extractedText.slice(0, 420)}</p>
                 </div>
               ))
             ) : (
-              <p className="text-sm text-slate-600">No health docs uploaded yet.</p>
+              <p className="text-sm text-muted">No health docs uploaded yet.</p>
             )}
           </div>
         </Card>
 
-        <Card title="Search Your Notes">
-          <form action="/health-docs" method="get" className="mb-3 flex gap-2">
+        <Card title="Search your notes" subtitle="Ask for the most relevant snippets before a session or when symptoms show up.">
+          <form action="/health-docs" method="get" className="flex flex-col gap-2 sm:flex-row">
             <input
               name="q"
               defaultValue={query}
               placeholder="Search notes, e.g. knee pain during squat"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="w-full px-3 py-3 text-sm"
             />
-            <button type="submit" className="rounded-md bg-teal-700 px-3 py-2 text-sm text-white">
+            <button type="submit" className="btn-primary whitespace-nowrap">
               Search
             </button>
           </form>
           {rag ? (
-            <div className="space-y-2">
+            <div className="mt-4 space-y-3">
               {rag.snippets.length > 0 ? (
                 rag.snippets.map((snippet, index) => (
-                  <blockquote key={index} className="rounded-md border-l-4 border-teal-700 bg-teal-50 p-2 text-xs text-slate-900">
+                  <blockquote key={index} className="callout-info text-sm leading-6">
                     {snippet}
                   </blockquote>
                 ))
               ) : (
-                <p className="text-sm text-slate-600">No relevant snippets found for this query.</p>
+                <p className="text-sm text-muted">No relevant snippets found for this query.</p>
               )}
             </div>
           ) : (
-            <p className="text-sm text-slate-600">Search to preview the most relevant document snippets.</p>
+            <p className="mt-4 text-sm text-muted">Search to preview the most relevant document snippets.</p>
           )}
         </Card>
       </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Card } from "@/components/Card";
+import { FormPendingHint, PendingSubmitButton } from "@/components/FormActionStatus";
 import { agentOrchestrator } from "@/lib/agents/orchestrator";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -231,18 +232,15 @@ export default async function RunWorkoutSessionPage({
     notFound();
   }
 
-  const session = (await findWorkoutSessionForDayPlan(user.id, dayPlan.id)) ?? (await startWorkoutSessionForDayPlan(user.id, dayPlan.id));
+  const session =
+    (await findWorkoutSessionForDayPlan(user.id, dayPlan.id)) ?? (await startWorkoutSessionForDayPlan(user.id, dayPlan.id));
   if (!session || session.sessionExercises.length === 0) {
     return (
       <main className="space-y-4">
-        <Card title="No Exercises Ready">
-          <p className="text-sm text-slate-600">No exercises are available in this session yet.</p>
-          <Link
-            href={`/workout/${dayPlan.id}`}
-            prefetch={false}
-            className="mt-3 inline-flex rounded-md bg-slate-900 px-3 py-2 text-sm text-white"
-          >
-            Back to Session Builder
+        <Card title="No exercises ready">
+          <p className="text-sm text-muted">No exercises are available in this session yet.</p>
+          <Link href={`/workout/${dayPlan.id}`} prefetch={false} className="btn-secondary mt-3">
+            Back to session builder
           </Link>
         </Card>
       </main>
@@ -269,13 +267,18 @@ export default async function RunWorkoutSessionPage({
   const showReward = reward === "overload";
   const rewardGain = Number(gain);
   const rewardExercise = typeof exercise === "string" && exercise.trim() ? exercise.trim() : currentExercise.exercise.name;
+  const targetSetCount = currentExercise.prescribedSets ?? currentExercise.setLogs.length;
+  const loggedSetCount = currentExercise.setLogs.length;
+  const loggedWeightKg = lastLoggedSet?.weightKg ?? null;
+  const loggedReps = lastLoggedSet?.reps ?? null;
+  const loggedEffort = lastLoggedSet?.rpe ?? null;
 
   return (
-    <main className="space-y-4">
+    <main className="space-y-5">
       {showReward ? (
-        <Card className="border-emerald-300 bg-gradient-to-r from-emerald-100 to-teal-100">
+        <Card className="border-emerald-300/20 bg-[linear-gradient(135deg,rgba(34,197,94,0.18),rgba(20,184,166,0.14))]">
           <div className="flex items-start gap-3">
-            <div className="rounded-full bg-emerald-600 p-2 text-white">
+            <div className="rounded-full bg-emerald-500/90 p-2 text-white">
               <svg
                 viewBox="0 0 24 24"
                 width="20"
@@ -295,210 +298,273 @@ export default async function RunWorkoutSessionPage({
               </svg>
             </div>
             <div>
-              <p className="text-sm font-semibold text-emerald-900">Progressive overload hit</p>
-              <p className="text-sm text-emerald-800">
-                Nice work. {rewardExercise} improved by{" "}
-                {Number.isFinite(rewardGain) ? `${rewardGain.toFixed(1)}%` : "a new best"} in weight x reps.
+              <p className="text-sm font-semibold text-main">Progressive overload hit</p>
+              <p className="mt-1 text-sm leading-6 text-soft">
+                {rewardExercise} improved by {Number.isFinite(rewardGain) ? `${rewardGain.toFixed(1)}%` : "a new best"} in
+                weight x reps.
               </p>
             </div>
           </div>
         </Card>
       ) : null}
+
       <Card
+        className="p-5 md:p-6"
         title={`Exercise ${currentIndex + 1} of ${session.sessionExercises.length}`}
-        subtitle={`${dayPlan.splitLabel ?? "Session"} | ${currentExercise.exercise.name}`}
+        subtitle={dayPlan.splitLabel ?? "Workout"}
+        titleClassName="text-2xl md:text-3xl"
+        subtitleClassName="text-base md:text-lg leading-7"
       >
-        <div className="grid gap-3 md:grid-cols-3">
-          <div className="rounded-md bg-slate-50 p-3">
-            <p className="text-xs uppercase tracking-wide text-slate-500">Best Previous Set</p>
-            {currentRecord ? (
-              <>
-                <p className="mt-1 text-sm text-slate-800">
-                  Heaviest set: {currentRecord.heaviestSet.weightKg} kg x {currentRecord.heaviestSet.reps}
-                </p>
-                <p className="text-xs text-slate-600">
-                  Estimated max (e1RM): {currentRecord.bestE1rm.value.toFixed(1)} kg
-                </p>
-              </>
-            ) : (
-              <p className="mt-1 text-sm text-slate-600">No previous records for this lift.</p>
-            )}
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="section-kicker text-[0.75rem]">Current exercise</p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-main md:text-5xl">
+                {currentExercise.exercise.name}
+              </h1>
+              <p className="mt-3 max-w-3xl text-base leading-7 text-soft md:text-lg">
+                Do the set, then enter what you actually lifted. Keep it simple: weight, reps, and effort if you want.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-right">
+              <p className="section-kicker text-[0.75rem]">Sets logged</p>
+              <p className="mt-2 text-2xl font-semibold text-main md:text-3xl">
+                {loggedSetCount}/{targetSetCount}
+              </p>
+            </div>
           </div>
-          <div className="rounded-md bg-slate-50 p-3">
-            <p className="text-xs uppercase tracking-wide text-slate-500">Today&apos;s Target</p>
-            <p className="mt-1 text-sm text-slate-800">
-              {currentExercise.prescribedSets ?? 0} sets | {currentExercise.prescribedRepRange ?? "n/a"} reps
-            </p>
-            <p className="text-xs text-slate-600">Effort target: {currentExercise.prescribedRpe ?? "optional"}/10</p>
-            {currentExercise.notes ? <p className="text-xs text-slate-600">{currentExercise.notes}</p> : null}
-          </div>
-          <div className="rounded-md bg-slate-50 p-3">
-            <p className="text-xs uppercase tracking-wide text-slate-500">This Exercise Progress</p>
-            <p className="mt-1 text-sm text-slate-800">
-              Logged sets: {currentExercise.setLogs.length}/{currentExercise.prescribedSets ?? currentExercise.setLogs.length}
-            </p>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="surface-row p-4">
+              <p className="section-kicker text-[0.75rem]">Best previous set</p>
+              {currentRecord ? (
+                <>
+                  <p className="mt-3 text-2xl font-semibold text-main md:text-3xl">
+                    {currentRecord.heaviestSet.weightKg} kg x {currentRecord.heaviestSet.reps}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-muted md:text-base">
+                    Estimated max: {currentRecord.bestE1rm.value.toFixed(1)} kg
+                  </p>
+                </>
+              ) : (
+                <p className="mt-3 text-base leading-7 text-muted">No previous record for this exercise yet.</p>
+              )}
+            </div>
+            <div className="surface-row p-4">
+              <p className="section-kicker text-[0.75rem]">Today&apos;s goal</p>
+              <p className="mt-3 text-2xl font-semibold text-main md:text-3xl">
+                {targetSetCount} x {currentExercise.prescribedRepRange ?? "n/a"}
+              </p>
+              <p className="mt-2 text-sm leading-6 text-muted md:text-base">
+                Effort target: {currentExercise.prescribedRpe ?? "optional"} / 10
+              </p>
+            </div>
+            <div className="surface-row p-4">
+              <p className="section-kicker text-[0.75rem]">Last set this session</p>
+              <p className="mt-3 text-2xl font-semibold text-main md:text-3xl">
+                {loggedWeightKg !== null && loggedReps !== null ? `${loggedWeightKg} kg x ${loggedReps}` : "Not logged yet"}
+              </p>
+              <p className="mt-2 text-sm leading-6 text-muted md:text-base">
+                {loggedEffort ? `Effort ${loggedEffort} / 10` : "No effort note yet"}
+              </p>
+            </div>
           </div>
         </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card title="Log a Set">
-          <form action={logSetAction} className="space-y-2">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_360px]">
+        <Card
+          className="p-5 md:p-6"
+          title="Log this set"
+          subtitle="Enter the set you just did."
+          titleClassName="text-2xl md:text-3xl"
+          subtitleClassName="text-base md:text-lg leading-7"
+        >
+          <form action={logSetAction} className="space-y-5">
             <input type="hidden" name="dayPlanId" value={dayPlan.id} />
             <input type="hidden" name="sessionExerciseId" value={currentExercise.id} />
             <input type="hidden" name="currentEx" value={currentIndex} />
             {nextExerciseIndex !== null ? <input type="hidden" name="nextEx" value={nextExerciseIndex} /> : null}
-            <div className="grid gap-2 md:grid-cols-3">
-              <input
-                type="number"
-                step="0.5"
-                min={0}
-                name="weightKg"
-                placeholder="Weight (kg)"
-                defaultValue={suggestedWeightKg ?? ""}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm"
-                required
-              />
-              <input
-                type="number"
-                step="1"
-                min={1}
-                name="reps"
-                placeholder="Reps"
-                defaultValue={suggestedReps ?? ""}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm"
-                required
-              />
-              <input
-                type="number"
-                step="0.5"
-                min={1}
-                max={10}
-                name="rpe"
-                placeholder="Effort 1-10 (optional)"
-                defaultValue={suggestedEffort ?? ""}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm"
-              />
+            <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
+              <p className="text-sm font-medium leading-6 text-soft md:text-base">
+                Suggested start:
+                {" "}
+                {suggestedWeightKg !== null ? `${suggestedWeightKg} kg` : "add weight"}
+                {" / "}
+                {suggestedReps !== null ? `${suggestedReps} reps` : "add reps"}
+                {suggestedEffort !== null ? ` / effort ${suggestedEffort}` : ""}
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white">
-                Save Set
-              </button>
+            <div className="grid gap-4 md:grid-cols-3">
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-main md:text-base">Weight (kg)</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  name="weightKg"
+                  placeholder="Example: 50"
+                  defaultValue={suggestedWeightKg ?? ""}
+                  className="w-full px-4 py-4 text-lg"
+                  required
+                />
+              </label>
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-main md:text-base">Reps</span>
+                <input
+                  type="number"
+                  step="1"
+                  min={1}
+                  name="reps"
+                  placeholder="Example: 8"
+                  defaultValue={suggestedReps ?? ""}
+                  className="w-full px-4 py-4 text-lg"
+                  required
+                />
+              </label>
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-main md:text-base">Effort (optional)</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={1}
+                  max={10}
+                  name="rpe"
+                  placeholder="1 to 10"
+                  defaultValue={suggestedEffort ?? ""}
+                  className="w-full px-4 py-4 text-lg"
+                />
+                <span className="mt-2 block text-sm leading-6 text-muted">10 means all-out.</span>
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <PendingSubmitButton
+                idleLabel="Save set"
+                pendingLabel="Saving set..."
+                className="btn-secondary px-5 py-3 text-base"
+              />
               {hasNextExercise ? (
-                <button
-                  type="submit"
+                <PendingSubmitButton
+                  idleLabel="Save + next exercise"
+                  pendingLabel="Saving and moving on..."
                   name="afterAction"
                   value="next"
-                  className="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white"
-                >
-                  Save + Next Exercise
-                </button>
+                  className="btn-primary px-5 py-3 text-base"
+                />
               ) : null}
             </div>
+            <FormPendingHint
+              pendingMessage="Saving your set, updating adherence, and checking for overload wins."
+              className="text-sm text-muted"
+            />
           </form>
 
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="text-left text-slate-500">
-                <tr>
-                  <th className="px-2 py-1">Set</th>
-                  <th className="px-2 py-1">Weight</th>
-                  <th className="px-2 py-1">Reps</th>
-                  <th className="px-2 py-1">Effort</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentExercise.setLogs.length > 0 ? (
-                  currentExercise.setLogs.map((setLog) => (
-                    <tr key={setLog.id} className="border-t border-slate-100">
-                      <td className="px-2 py-1">{setLog.setNumber}</td>
-                      <td className="px-2 py-1">{setLog.weightKg}</td>
-                      <td className="px-2 py-1">{setLog.reps}</td>
-                      <td className="px-2 py-1">{setLog.rpe ?? "-"}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td className="px-2 py-2 text-slate-500" colSpan={4}>
-                      No working sets logged yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <div className="mt-5 space-y-3">
+            <p className="section-kicker text-[0.75rem]">Sets logged</p>
+            {currentExercise.setLogs.length > 0 ? (
+              currentExercise.setLogs.map((setLog) => (
+                <div key={setLog.id} className="surface-row flex flex-wrap items-center justify-between gap-4 p-4">
+                  <div>
+                    <p className="text-base font-semibold text-main md:text-lg">Set {setLog.setNumber}</p>
+                    <p className="mt-1 text-sm leading-6 text-muted md:text-base">
+                      Effort {setLog.rpe ?? "-"} / 10
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xl font-semibold text-main md:text-2xl">
+                      {setLog.weightKg} kg x {setLog.reps}
+                    </p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="surface-row p-4">
+                <p className="text-base leading-7 text-muted">No working sets logged yet.</p>
+              </div>
+            )}
           </div>
         </Card>
 
         <div className="space-y-4">
-          <Card title="Navigation">
-            <div className="grid grid-cols-2 gap-2">
+          <Card
+            className="p-5"
+            title="Move through the workout"
+            subtitle="Go back, move forward, or finish when you reach the last exercise."
+            titleClassName="text-xl md:text-2xl"
+            subtitleClassName="text-base leading-7"
+          >
+            <div className="grid grid-cols-2 gap-3">
               {currentIndex > 0 ? (
                 <Link
                   href={`/workout/${dayPlan.id}/run?ex=${currentIndex - 1}`}
                   prefetch={false}
-                  className="rounded-md border border-slate-300 px-3 py-2 text-center text-sm text-slate-700"
+                  className="btn-secondary px-4 py-3 text-base"
                 >
                   Previous
                 </Link>
               ) : (
-                <span className="rounded-md border border-slate-200 px-3 py-2 text-center text-sm text-slate-400">
-                  Previous
-                </span>
+                <span className="btn-secondary pointer-events-none px-4 py-3 text-base opacity-50">Previous</span>
               )}
               {currentIndex < session.sessionExercises.length - 1 ? (
                 <Link
                   href={`/workout/${dayPlan.id}/run?ex=${currentIndex + 1}`}
                   prefetch={false}
-                  className="rounded-md bg-teal-700 px-3 py-2 text-center text-sm font-medium text-white"
+                  className="btn-primary px-4 py-3 text-base"
                 >
-                  Next Exercise
+                  Next exercise
                 </Link>
               ) : (
                 <form action={completeSessionAction}>
                   <input type="hidden" name="dayPlanId" value={dayPlan.id} />
-                  <button type="submit" className="w-full rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white">
-                    Finish Session
-                  </button>
+                  <PendingSubmitButton
+                    idleLabel="Finish session"
+                    pendingLabel="Finishing session..."
+                    className="btn-positive w-full px-4 py-3 text-base"
+                  />
                 </form>
               )}
             </div>
             <Link
               href={`/workout/${dayPlan.id}`}
               prefetch={false}
-              className="mt-2 block text-center text-xs text-slate-600 underline"
+              className="mt-4 inline-flex text-base text-teal-100 underline"
             >
-              Back to Session Builder
+              Back to session builder
             </Link>
           </Card>
 
-          <Card title="Pain Check-In">
-            <form action={painAction} className="space-y-2">
+          <Card
+            className="p-5"
+            title="Pain check-in"
+            subtitle="Only use this if something hurts or feels off."
+            titleClassName="text-xl md:text-2xl"
+            subtitleClassName="text-base leading-7"
+          >
+            <form action={painAction} className="space-y-4">
               <input type="hidden" name="dayPlanId" value={dayPlan.id} />
               <input type="hidden" name="workoutSessionId" value={session.id} />
               <input type="hidden" name="sessionExerciseId" value={currentExercise.id} />
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Pain severity first (0-10)
-                </span>
+                <span className="mb-2 block text-sm font-semibold text-main md:text-base">Pain level (0 to 10)</span>
                 <input
                   type="number"
                   min={0}
                   max={10}
                   name="severity"
                   placeholder="0 = none, 10 = severe"
-                  className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm"
+                  className="w-full px-4 py-4 text-lg"
                   required
                 />
               </label>
               <input
                 name="location"
                 placeholder="Where did you feel it? (optional)"
-                className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm"
+                className="w-full px-4 py-4 text-base"
               />
-              <details className="rounded-md border border-slate-200 bg-slate-50 px-2 py-2">
-                <summary className="cursor-pointer text-xs font-medium text-slate-700">Add optional details</summary>
-                <div className="mt-2 space-y-2">
-                  <select name="painType" className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm">
+              <details className="panel-soft p-4">
+                <summary className="cursor-pointer text-base font-medium text-soft">Add more details</summary>
+                <div className="mt-3 space-y-2">
+                  <select name="painType" className="w-full px-4 py-4 text-base">
                     <option value="other">General discomfort</option>
                     <option value="sharp">Sharp</option>
                     <option value="dull">Dull</option>
@@ -506,32 +572,34 @@ export default async function RunWorkoutSessionPage({
                     <option value="aching">Aching</option>
                     <option value="stiffness">Stiffness</option>
                   </select>
-                  <input
-                    name="whenOccurred"
-                    placeholder="When did it happen?"
-                    className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm"
-                  />
+                  <input name="whenOccurred" placeholder="When did it happen?" className="w-full px-4 py-4 text-base" />
                   <input
                     name="aggravatingMovement"
                     placeholder="What movement made it worse?"
-                    className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm"
+                    className="w-full px-4 py-4 text-base"
                   />
                   <textarea
                     name="notes"
-                    rows={2}
+                    rows={3}
                     placeholder="Anything else you want to note"
-                    className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm"
+                    className="w-full px-4 py-4 text-base leading-7"
                   />
                 </div>
               </details>
-              <button type="submit" className="w-full rounded-md bg-amber-700 px-3 py-2 text-sm text-white">
-                Save Pain Check-In
-              </button>
+              <PendingSubmitButton
+                idleLabel="Save pain check-in"
+                pendingLabel="Saving pain check..."
+                className="btn-warning w-full px-4 py-3 text-base"
+              />
+              <FormPendingHint
+                pendingMessage="Recording symptoms and generating conservative safety guidance."
+                className="text-sm text-muted"
+              />
             </form>
             {latestPain ? (
-              <div className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">
-                <p className="font-medium">Latest safety guidance</p>
-                <p>{latestPain.escalationGuidance}</p>
+              <div className="callout-warning mt-4 text-base leading-7">
+                <p className="font-semibold text-main">Latest safety guidance</p>
+                <p className="mt-2">{latestPain.escalationGuidance}</p>
               </div>
             ) : null}
           </Card>

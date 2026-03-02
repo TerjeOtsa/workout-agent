@@ -5,6 +5,24 @@ export type AgentContext = {
   now: Date;
 };
 
+export type AgentRequestExecution = {
+  resultSource: "ai" | "deterministic";
+  providerLabel: string;
+  attemptedAi: boolean;
+  attemptedProviderLabel?: string;
+  fallbackUsed: boolean;
+  fallbackReason?: string;
+};
+
+export type PlannerRequestExecution = {
+  overall: AgentRequestExecution;
+  steps: {
+    intake: AgentRequestExecution;
+    scheduler: AgentRequestExecution;
+    workoutCoach: AgentRequestExecution;
+  };
+};
+
 export type IntakeAgentInput = {
   rawText: string;
 };
@@ -25,6 +43,7 @@ export type IntakeAgentOutput = {
     rawText: string;
   };
   refinements: string[];
+  requestExecution: AgentRequestExecution;
 };
 
 export type SchedulerAgentInput = {
@@ -41,6 +60,7 @@ export type SchedulerAgentOutput = {
     isRestDay: boolean;
     durationMinutes: number;
   }>;
+  requestExecution: AgentRequestExecution;
 };
 
 export type WorkoutCoachAgentInput = {
@@ -61,6 +81,7 @@ export type WorkoutCoachAgentOutput = {
       notes?: string;
     }>;
   }>;
+  requestExecution: AgentRequestExecution;
 };
 
 export type SessionPlanExerciseContract = {
@@ -82,6 +103,7 @@ export type SessionTuningAgentInput = {
 export type SessionTuningAgentOutput = {
   updatedExercises: SessionPlanExerciseContract[];
   summary: string;
+  requestExecution: AgentRequestExecution;
 };
 
 export type PainSafetyAgentInput = {
@@ -119,6 +141,8 @@ export type ProgressiveOverloadAgentOutput = {
 
 export type NutritionAgentInput = {
   rawText?: string;
+  mealIdeaQuery?: string;
+  generateMealIdeas?: boolean;
   pantryItems?: PantryItem[];
   user: User;
   goalProfile?: GoalProfile | null;
@@ -132,25 +156,42 @@ export type NutritionAgentOutput = {
     carbsG: number;
     fatG: number;
     confidence: number;
+    estimationMode: "ai" | "deterministic";
+    providerLabel: string;
+    estimationNote?: string;
+    assumptions?: string[];
     parsedItems: unknown;
   };
-  mealPlan?: {
-    weeklyPlan: Array<{
-      day: string;
-      meals: {
-        breakfast: { name: string; recipeKey: string };
-        lunch: { name: string; recipeKey: string };
-        dinner: { name: string; recipeKey: string };
-        snack: { name: string; recipeKey: string };
-      };
-    }>;
+  mealIdeas?: {
+    generationMode: "ai" | "deterministic";
+    providerLabel: string;
+    query: string;
+    note: string;
+    pantrySummary: {
+      proteins: string[];
+      carbs: string[];
+      vegetables: string[];
+      fruits: string[];
+      fats: string[];
+      dairy: string[];
+      sauces: string[];
+      breads: string[];
+      staples: string[];
+    };
     shoppingListGaps: string[];
-    recipes: Array<{
+    suggestions: Array<{
       key: string;
       title: string;
+      summary: string;
       ingredients: string[];
       method: string[];
       tips: string[];
+      pantryCoverage: number;
+      pantryUsed: string[];
+      missingPantryItems: string[];
+      tags: string[];
+      estimatedMinutes: number;
+      mealType: "breakfast" | "lunch" | "dinner" | "snack" | "any";
     }>;
   };
 };
@@ -188,4 +229,5 @@ export type OnboardingPipelineResult = {
   scheduler: SchedulerAgentOutput;
   workouts: WorkoutCoachAgentOutput;
   week: CalendarDayPlan[];
+  requestExecution: PlannerRequestExecution;
 };

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { startOfDay, subDays } from "date-fns";
+import { AgentModeIndicator } from "@/components/AgentModeIndicator";
 import { Card } from "@/components/Card";
 import { RegenWeekControl } from "@/components/RegenWeekControl";
+import { getAgentExecutionModeSummary } from "@/lib/agents/mode";
 import { requireUser } from "@/lib/auth";
 import { getWeekRegenerationUsage } from "@/lib/calendar/regeneration";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +20,10 @@ export default async function CalendarPage({
   const params = await searchParams;
   const streakParam = typeof params.streak === "string" ? Number(params.streak) : Number.NaN;
   const streakValue = Number.isFinite(streakParam) ? streakParam : null;
+  const updated = typeof params.updated === "string" ? params.updated : null;
   const today = startOfDay(new Date());
+  const modeSummary = getAgentExecutionModeSummary();
+
   const [currentWeek, regenerationUsage] = await Promise.all([
     prisma.calendarWeek.findFirst({
       where: {
@@ -66,6 +71,7 @@ export default async function CalendarPage({
           select: { id: true },
         })
       : null;
+
   const trainingDays = week?.dayPlans.filter((dayPlan) => !dayPlan.isRestDay) ?? [];
   const recoveryDays = week?.dayPlans.filter((dayPlan) => dayPlan.isRestDay) ?? [];
   const averageSessionMinutes =
@@ -90,92 +96,115 @@ export default async function CalendarPage({
   return (
     <main className="space-y-4">
       <Card
-        title="Weekly Training Calendar"
-        subtitle="Review your week, open a day, tune the session if needed, then start training."
-      >
-        {streakValue !== null ? (
-          <p className="mb-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-            Workout complete. Current streak: {streakValue} day{streakValue === 1 ? "" : "s"}.
-          </p>
-        ) : null}
-        {todayPlan && !todayPlan.isRestDay ? (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">Today&apos;s main action</p>
-              <p className="text-sm font-medium text-teal-900">
-                {todayPlan.splitLabel ?? "Workout"} | {todayPlan.durationMinutes ?? 45} min
-              </p>
-            </div>
-            {todayPlan.sessionStatus === "COMPLETED" ? (
-              <span className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white">Completed today</span>
-            ) : (
-              <Link
-                href={`/workout/${todayPlan.id}/run`}
-                prefetch={false}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                {todaySession ? "Continue Today's Workout" : "Start Today's Workout"}
-              </Link>
-            )}
-          </div>
-        ) : todayPlan?.isRestDay ? (
-          <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">
-            <p className="font-medium text-slate-900">Today is a recovery day.</p>
-            {nextTrainingDay ? (
-              <p className="mt-1">
-                Next workout: {formatDate(nextTrainingDay.date)} ({nextTrainingDay.splitLabel ?? "Session"}).
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-600">
-            Week start: {week ? formatDate(week.startDate) : "Not generated yet"}
-          </p>
+        title="This Week"
+        subtitle="Pick a day and get to work."
+        actions={
           <RegenWeekControl
             hasExistingWeek={Boolean(currentWeek)}
             initialLimit={regenerationUsage.limit}
             initialUsed={regenerationUsage.used}
             initialRemaining={regenerationUsage.remaining}
           />
-        </div>
-        {week ? (
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">
-              {trainingDays.length} training day{trainingDays.length === 1 ? "" : "s"}
-            </span>
-            <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">
-              {recoveryDays.length} recovery day{recoveryDays.length === 1 ? "" : "s"}
-            </span>
-            {averageSessionMinutes ? (
-              <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">
-                ~{averageSessionMinutes} min/session
-              </span>
+        }
+      >
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_320px]">
+          <div className="space-y-3">
+            <AgentModeIndicator summary={modeSummary} />
+
+            {streakValue !== null ? (
+              <p className="callout-success text-sm">
+                Workout complete. Current streak: {streakValue} day{streakValue === 1 ? "" : "s"}.
+              </p>
             ) : null}
-            {primaryFocus ? (
-              <span className="rounded-full bg-teal-100 px-2 py-1 text-teal-900">Focus: {primaryFocus}</span>
-            ) : null}
+            {updated ? <p className="callout-info text-sm">Week updated. {modeSummary.title}</p> : null}
+
+            {todayPlan && !todayPlan.isRestDay ? (
+              <div className="panel-soft-strong flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <p className="section-kicker">Today</p>
+                  <p className="mt-1 text-base font-semibold text-main">
+                    {todayPlan.splitLabel ?? "Workout"} | {todayPlan.durationMinutes ?? 45} min
+                  </p>
+                  <p className="mt-1 text-sm text-soft">{todayPlan.focus ?? "Main session"}</p>
+                </div>
+                {todayPlan.sessionStatus === "COMPLETED" ? (
+                  <span className="chip chip-accent">Completed today</span>
+                ) : (
+                  <Link
+                    href={`/workout/${todayPlan.id}/run`}
+                    prefetch={false}
+                    className="btn-positive px-4 py-2.5"
+                  >
+                    {todaySession ? "Continue workout" : "Start workout"}
+                  </Link>
+                )}
+              </div>
+            ) : todayPlan?.isRestDay ? (
+              <div className="panel-soft p-4">
+                <p className="section-kicker">Recovery day</p>
+                <p className="mt-1 text-sm text-soft">Today is off. Recover, walk, or prep some food.</p>
+                {nextTrainingDay ? (
+                  <p className="mt-2 text-sm text-muted">
+                    Next up: {formatDate(nextTrainingDay.date)} | {nextTrainingDay.splitLabel ?? "Session"}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="panel-soft p-4">
+                <p className="text-sm text-muted">No week yet. Build one in Workout Planner.</p>
+              </div>
+            )}
           </div>
-        ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="surface-row p-3">
+              <p className="section-kicker">Starts</p>
+              <p className="mt-1 text-sm font-semibold text-main">{week ? formatDate(week.startDate) : "Not generated"}</p>
+            </div>
+            <div className="surface-row p-3">
+              <p className="section-kicker">Days</p>
+              <p className="mt-1 text-sm font-semibold text-main">
+                {trainingDays.length} training / {recoveryDays.length} recovery
+              </p>
+            </div>
+            <div className="surface-row p-3">
+              <p className="section-kicker">Average time</p>
+              <p className="mt-1 text-sm font-semibold text-main">
+                {averageSessionMinutes ? `~${averageSessionMinutes} min` : "Not enough data"}
+              </p>
+            </div>
+            <div className="surface-row p-3">
+              <p className="section-kicker">Focus</p>
+              <p className="mt-1 text-sm font-semibold text-main">{primaryFocus ?? "Mixed focus"}</p>
+            </div>
+          </div>
+        </div>
       </Card>
 
       {week ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {week.dayPlans.map((dayPlan) => (
-            <Card key={dayPlan.id} className={dayPlan.isRestDay ? "bg-slate-50" : ""}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{formatDate(dayPlan.date)}</p>
-                  <p className="text-sm text-slate-600">{dayPlan.splitLabel ?? "Session"}</p>
-                  <p className="mt-1 text-xs text-slate-500">{dayPlan.focus}</p>
-                  <p className="mt-2">
+          {week.dayPlans.map((dayPlan) => {
+            const isToday = startOfDay(dayPlan.date).getTime() === today.getTime();
+            return (
+              <Card
+                key={dayPlan.id}
+                className={dayPlan.isRestDay ? "border-white/8 bg-[rgba(9,15,26,0.92)]" : ""}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="section-kicker">{isToday ? "Today" : formatDate(dayPlan.date)}</p>
+                    <p className="mt-1 text-base font-semibold text-main">{dayPlan.splitLabel ?? "Session"}</p>
+                    <p className="mt-1 text-sm text-muted">{dayPlan.focus ?? (dayPlan.isRestDay ? "Recovery day" : "Training session")}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <span className="chip">{dayPlan.durationMinutes} min</span>
                     <span
-                      className={`rounded-full px-2 py-1 text-[11px] font-medium ${
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                         dayPlan.sessionStatus === "COMPLETED"
-                          ? "bg-emerald-100 text-emerald-800"
+                          ? "bg-emerald-400/18 text-emerald-100"
                           : dayPlan.sessionStatus === "SKIPPED"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-slate-100 text-slate-700"
+                            ? "bg-rose-400/18 text-rose-100"
+                            : "bg-white/8 text-soft"
                       }`}
                     >
                       {dayPlan.sessionStatus === "PLANNED"
@@ -184,37 +213,27 @@ export default async function CalendarPage({
                           ? "Completed"
                           : "Skipped"}
                     </span>
-                  </p>
+                  </div>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700">
-                  {dayPlan.durationMinutes} min
-                </span>
-              </div>
-              <div className="mt-3">
-                {dayPlan.isRestDay ? (
-                  <p className="text-sm text-slate-600">Recovery day.</p>
-                ) : (
-                  <Link
-                    href={`/workout/${dayPlan.id}`}
-                    prefetch={false}
-                    className="inline-flex rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white"
-                  >
-                    Open Session
-                  </Link>
-                )}
-              </div>
-            </Card>
-          ))}
+
+                <div className="mt-4">
+                  {dayPlan.isRestDay ? (
+                    <p className="text-sm text-muted">Recovery day. No session to review.</p>
+                  ) : (
+                    <Link href={`/workout/${dayPlan.id}`} prefetch={false} className="btn-secondary w-full">
+                      Open session
+                    </Link>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       ) : (
-        <Card>
-          <p className="text-sm text-slate-700">
-            No calendar yet. Go to{" "}
-            <Link href="/onboarding" prefetch={false} className="font-medium text-teal-800 underline">
-              Onboarding
-            </Link>{" "}
-            to create a plan.
-          </p>
+        <Card title="No calendar yet" subtitle="Start with your training goals so the app can generate a usable week.">
+          <Link href="/onboarding" prefetch={false} className="btn-primary">
+            Open Workout Planner
+          </Link>
         </Card>
       )}
     </main>

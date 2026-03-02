@@ -1,0 +1,190 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { cn } from "@/lib/utils";
+
+export type TaskProgressStep = {
+  label: string;
+  target: number;
+  durationMs: number;
+};
+
+export const WEEK_BUILD_PROGRESS_STEPS: TaskProgressStep[] = [
+  { label: "Reading your note", target: 18, durationMs: 1400 },
+  { label: "Laying out the week", target: 42, durationMs: 2600 },
+  { label: "Designing sessions", target: 72, durationMs: 4200 },
+  { label: "Checking safety", target: 88, durationMs: 2200 },
+  { label: "Saving your plan", target: 94, durationMs: 1400 },
+];
+
+type TaskProgressProps = {
+  active: boolean;
+  title: string;
+  steps: TaskProgressStep[];
+  className?: string;
+};
+
+export function TaskProgress({ active, title, steps, className }: TaskProgressProps) {
+  const [progress, setProgress] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
+
+  const timeline = useMemo(() => {
+    let elapsed = 0;
+    return steps.map((step, index) => {
+      const from = index === 0 ? 6 : steps[index - 1]!.target;
+      const item = {
+        ...step,
+        from,
+        startMs: elapsed,
+        endMs: elapsed + step.durationMs,
+      };
+      elapsed = item.endMs;
+      return item;
+    });
+  }, [steps]);
+
+  useEffect(() => {
+    if (!active) {
+      setProgress(0);
+      setStepIndex(0);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const tick = () => {
+      const elapsed = Date.now() - startedAt;
+      const currentStep = timeline.find((step) => elapsed < step.endMs) ?? timeline[timeline.length - 1];
+      if (!currentStep) {
+        return;
+      }
+
+      const localDuration = Math.max(1, currentStep.endMs - currentStep.startMs);
+      const localElapsed = Math.max(0, Math.min(localDuration, elapsed - currentStep.startMs));
+      const localProgress = localElapsed / localDuration;
+      const nextProgress =
+        currentStep === timeline[timeline.length - 1] && elapsed >= currentStep.endMs
+          ? currentStep.target
+          : Math.round(currentStep.from + (currentStep.target - currentStep.from) * localProgress);
+
+      setStepIndex(timeline.indexOf(currentStep));
+      setProgress(Math.max(6, Math.min(94, nextProgress)));
+    };
+
+    tick();
+    const timer = window.setInterval(tick, 120);
+    return () => window.clearInterval(timer);
+  }, [active, timeline]);
+
+  if (!active) {
+    return null;
+  }
+
+  const currentStep = steps[Math.min(stepIndex, steps.length - 1)];
+
+  return (
+    <div className={cn("rounded-2xl border border-cyan-400/15 bg-cyan-400/8 p-4", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="section-kicker text-[0.72rem]">In progress</p>
+          <p className="mt-1 text-sm font-semibold text-main md:text-base">{title}</p>
+        </div>
+        <span className="chip chip-accent">{progress}%</span>
+      </div>
+
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+        aria-label={title}
+      >
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-teal-300 to-emerald-300 transition-[width] duration-300 ease-out"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-soft md:text-sm">
+        {steps.map((step, index) => (
+          <span
+            key={step.label}
+            className={cn(
+              "rounded-full border px-2.5 py-1 transition-colors",
+              index === stepIndex
+                ? "border-cyan-300/35 bg-cyan-300/16 text-cyan-50"
+                : index < stepIndex
+                  ? "border-emerald-300/25 bg-emerald-300/12 text-emerald-100"
+                  : "border-white/10 bg-white/5 text-muted",
+            )}
+          >
+            {step.label}
+          </span>
+        ))}
+      </div>
+
+      {currentStep ? <p className="mt-3 text-sm leading-6 text-soft">{currentStep.label}...</p> : null}
+    </div>
+  );
+}
+
+type PendingSubmitButtonProps = {
+  idleLabel: string;
+  pendingLabel: string;
+  className?: string;
+  disabled?: boolean;
+  name?: string;
+  value?: string;
+};
+
+export function PendingSubmitButton({
+  idleLabel,
+  pendingLabel,
+  className,
+  disabled = false,
+  name,
+  value,
+}: PendingSubmitButtonProps) {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      name={name}
+      value={value}
+      disabled={pending || disabled}
+      aria-busy={pending}
+      className={cn("disabled:cursor-not-allowed disabled:opacity-60", className)}
+    >
+      {pending ? pendingLabel : idleLabel}
+    </button>
+  );
+}
+
+type FormPendingHintProps = {
+  pendingMessage: string;
+  idleMessage?: string;
+  className?: string;
+};
+
+export function FormPendingHint({ pendingMessage, idleMessage, className }: FormPendingHintProps) {
+  const { pending } = useFormStatus();
+
+  return (
+    <p aria-live="polite" className={cn("text-xs", className)}>
+      {pending ? pendingMessage : idleMessage ?? ""}
+    </p>
+  );
+}
+
+type FormTaskProgressProps = {
+  title: string;
+  steps: TaskProgressStep[];
+  className?: string;
+};
+
+export function FormTaskProgress({ title, steps, className }: FormTaskProgressProps) {
+  const { pending } = useFormStatus();
+  return <TaskProgress active={pending} title={title} steps={steps} className={className} />;
+}
