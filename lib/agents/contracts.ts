@@ -49,6 +49,7 @@ export type IntakeAgentOutput = {
 export type SchedulerAgentInput = {
   goalProfile: IntakeAgentOutput["goalProfile"];
   weekStartDate: Date;
+  critiques?: string[];
 };
 
 export type SchedulerAgentOutput = {
@@ -68,6 +69,7 @@ export type WorkoutCoachAgentInput = {
   scheduledDays: SchedulerAgentOutput["days"];
   availableExercises: Exercise[];
   ragSnippets: string[];
+  critiques?: string[];
 };
 
 export type WorkoutCoachAgentOutput = {
@@ -98,6 +100,7 @@ export type SessionTuningAgentInput = {
   focus?: string | null;
   currentExercises: SessionPlanExerciseContract[];
   availableExercises: Exercise[];
+  critiques?: string[];
 };
 
 export type SessionTuningAgentOutput = {

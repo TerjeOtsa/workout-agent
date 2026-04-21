@@ -76,6 +76,38 @@ function round(value: number, precision = 1) {
   return Math.round(value * factor) / factor;
 }
 
+function hasExplicitPortionCue(value: string) {
+  return /\b(slice|slices|serving|servings|piece|pieces|half|halves|quarter|quarters|third|thirds|cup|cups|tbsp|tablespoon|tablespoons|tsp|teaspoon|teaspoons|gram|grams|kg|g|oz|ounce|ounces|lb|lbs)\b/.test(
+    value,
+  );
+}
+
+function shouldAllowLargeMealLogCorrection(
+  rawText: string,
+  fallback: NonNullable<NutritionAgentOutput["mealLog"]>,
+) {
+  const normalized = normalizeText(rawText);
+  if (!normalized || hasExplicitPortionCue(normalized)) {
+    return false;
+  }
+
+  const parsedItems = Array.isArray(fallback.parsedItems) ? fallback.parsedItems : [];
+  const parsedLabels = new Set(
+    parsedItems
+      .map((item) =>
+        item && typeof item === "object" && "label" in item && typeof item.label === "string"
+          ? item.label.toLowerCase()
+          : null,
+      )
+      .filter((label): label is string => Boolean(label)),
+  );
+  if (parsedLabels.has("pizza_slice") && /\bpizza\b/.test(normalized)) {
+    return /\b(frozen|whole|full|entire|big|large|xl|family)\b/.test(normalized) || /\b(?:\d+|one)\b.*\bpizza\b/.test(normalized);
+  }
+
+  return false;
+}
+
 function providerLabel() {
   const configuredProvider = (process.env.LLM_PROVIDER ?? "mock").toLowerCase();
   if (configuredProvider === "nvidia") {
@@ -156,6 +188,7 @@ function slugify(value: string) {
 function sanitizeLlmMealLog(
   llmMealLog: z.infer<typeof llmMealLogSchema>,
   fallback: NonNullable<NutritionAgentOutput["mealLog"]>,
+  rawText: string,
 ): NonNullable<NutritionAgentOutput["mealLog"]> {
   const items = llmMealLog.items.map((item) => ({
     label: item.label.trim(),
@@ -190,7 +223,13 @@ function sanitizeLlmMealLog(
 
   const fallbackCalories = Math.max(1, fallback.calories);
   const calorieDrift = Math.abs(roundedTotals.calories - fallback.calories) / fallbackCalories;
-  if (fallback.confidence >= 0.95 && calorieDrift > 0.45 && llmMealLog.confidence < fallback.confidence) {
+  const allowLargeCorrection = shouldAllowLargeMealLogCorrection(rawText, fallback);
+  if (
+    !allowLargeCorrection &&
+    fallback.confidence >= 0.95 &&
+    calorieDrift > 0.45 &&
+    llmMealLog.confidence < fallback.confidence
+  ) {
     return fallback;
   }
 
@@ -334,25 +373,19 @@ export class NutritionAgent extends BaseAgent<NutritionAgentInput, NutritionAgen
         promptFileName: "nutrition-meal-log-agent.md",
         userPrompt: [
           "Return JSON only.",
-          `Meal log: ${input.rawText}`,
-          `Deterministic parsed items: ${JSON.stringify(deterministic.mealLog.parsedItems)}`,
-          `Deterministic totals: ${JSON.stringify({
-            calories: deterministic.mealLog.calories,
-            proteinG: deterministic.mealLog.proteinG,
-            carbsG: deterministic.mealLog.carbsG,
-            fatG: deterministic.mealLog.fatG,
-            confidence: deterministic.mealLog.confidence,
-          })}`,
-          "Improve the estimate when the deterministic parse missed context, missing serving sizes, or mixed foods.",
+          `Meal: ${input.rawText}`,
+          `Deterministic draft items: ${JSON.stringify(deterministic.mealLog.parsedItems)}`,
+          `Deterministic draft totals: calories=${deterministic.mealLog.calories}, proteinG=${deterministic.mealLog.proteinG}, carbsG=${deterministic.mealLog.carbsG}, fatG=${deterministic.mealLog.fatG}, confidence=${deterministic.mealLog.confidence}`,
+          "Before returning, verify each item satisfies: (proteinG * 4) + (carbsG * 4) + (fatG * 9) ≈ calories (within 10%). Adjust macros to match calories if not.",
           "Return shape: { note, assumptions, items: [{ label, quantityText, calories, proteinG, carbsG, fatG }], confidence }",
         ].join("\n"),
         schema: llmMealLogSchema,
         temperature: 0.1,
-        maxOutputTokens: 900,
+        maxOutputTokens: 1100,
       });
 
       if (llmMealLog) {
-        response.mealLog = sanitizeLlmMealLog(llmMealLog, deterministic.mealLog);
+        response.mealLog = sanitizeLlmMealLog(llmMealLog, deterministic.mealLog, input.rawText);
       }
     }
 

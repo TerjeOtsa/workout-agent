@@ -38,12 +38,14 @@ export class ProgressiveOverloadAgent extends BaseAgent<
   }
 
   async execute(_userId: string, input: ProgressiveOverloadAgentInput): Promise<ProgressiveOverloadAgentOutput> {
+    const now = new Date();
+    const recentWindowStart = subWeeks(now, 2);
     const [recentSessionExercises, recentPainLogs, recentSessions, recentPlans, firstLoggedSession, loggedSessions, loggedSets] = await Promise.all([
       prisma.sessionExercise.findMany({
         where: {
           workoutSession: {
             userId: input.userId,
-            date: { gte: subWeeks(new Date(), 2) },
+            date: { gte: recentWindowStart, lte: now },
           },
         },
         include: {
@@ -58,19 +60,19 @@ export class ProgressiveOverloadAgent extends BaseAgent<
       prisma.painLog.findMany({
         where: {
           userId: input.userId,
-          createdAt: { gte: subWeeks(new Date(), 2) },
+          createdAt: { gte: recentWindowStart, lte: now },
         },
       }),
       prisma.workoutSession.count({
         where: {
           userId: input.userId,
-          date: { gte: subWeeks(new Date(), 2) },
+          date: { gte: recentWindowStart, lte: now },
         },
       }),
       prisma.calendarDayPlan.count({
         where: {
           userId: input.userId,
-          date: { gte: subWeeks(new Date(), 2) },
+          date: { gte: recentWindowStart, lte: now },
           isRestDay: false,
         },
       }),

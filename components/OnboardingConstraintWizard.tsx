@@ -86,10 +86,10 @@ function StepChip({ label, active, completed }: { label: string; active: boolean
       className={cn(
         "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
         active
-          ? "border-teal-300/40 bg-teal-300/18 text-teal-100"
+          ? "border-teal-300 bg-teal-50 text-teal-700"
           : completed
-            ? "border-white/12 bg-white/6 text-soft"
-            : "border-white/10 bg-transparent text-muted",
+            ? "border-slate-200 bg-slate-100 text-soft"
+            : "border-slate-200 bg-transparent text-muted",
       )}
     >
       {label}
@@ -145,7 +145,7 @@ function ChipInput({
               <button
                 type="button"
                 onClick={() => onRemoveItem(item)}
-                className="rounded-full border border-teal-200/30 px-1.5 py-0.5 text-[10px] font-semibold text-teal-50 hover:bg-white/10"
+                className="rounded-full border border-teal-300 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-100"
                 aria-label={`Remove ${item}`}
               >
                 x
@@ -182,7 +182,7 @@ function ChipInput({
               key={suggestion}
               type="button"
               onClick={() => onAddItem(suggestion)}
-              className="chip hover:bg-white/10"
+              className="chip hover:bg-slate-100"
             >
               {suggestion}
             </button>
@@ -293,7 +293,7 @@ export function OnboardingConstraintWizard({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-white/10 bg-white/4 p-4">
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
       <input type="hidden" name="frequencyMin" value={frequencyMin} />
       <input type="hidden" name="frequencyMax" value={frequencyMax} />
       <input type="hidden" name="preferredSplit" value={preferredSplit} />
@@ -331,7 +331,7 @@ export function OnboardingConstraintWizard({
           </div>
           <p className="text-xs font-medium text-muted">{progressPercent}% filled</p>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-white/8">
+        <div className="h-2 overflow-hidden rounded-full bg-slate-200">
           <div
             className="h-full rounded-full bg-gradient-to-r from-teal-400 via-cyan-400 to-sky-400 transition-[width] duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -346,7 +346,7 @@ export function OnboardingConstraintWizard({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-slate-950/35 p-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
         <p className="text-sm font-semibold text-main">{activeStep.title}</p>
         <p className="mt-1 text-sm leading-6 text-muted">{activeStep.helper}</p>
 
@@ -448,8 +448,8 @@ export function OnboardingConstraintWizard({
                       className={cn(
                         "rounded-full border px-3 py-2 text-xs font-semibold transition-colors",
                         selected
-                          ? "border-teal-300/40 bg-teal-300/18 text-teal-100"
-                          : "border-white/10 bg-white/5 text-soft hover:bg-white/10",
+                          ? "border-teal-300 bg-teal-50 text-teal-700"
+                          : "border-slate-200 bg-white text-soft hover:bg-slate-50",
                       )}
                     >
                       {option.replaceAll("_", " ")}
@@ -474,8 +474,8 @@ export function OnboardingConstraintWizard({
                       className={cn(
                         "rounded-full border px-3 py-2 text-xs font-semibold transition-colors",
                         selected
-                          ? "border-teal-300/40 bg-teal-300/18 text-teal-100"
-                          : "border-white/10 bg-white/5 text-soft hover:bg-white/10",
+                          ? "border-teal-300 bg-teal-50 text-teal-700"
+                          : "border-slate-200 bg-white text-soft hover:bg-slate-50",
                       )}
                     >
                       {option}

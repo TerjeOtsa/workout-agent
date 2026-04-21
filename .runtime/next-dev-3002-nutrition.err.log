@@ -1,0 +1,151 @@
+⚠ Fast Refresh had to perform a full reload when ./components/FormActionStatus.tsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⨯ ./lib/agents/orchestrator.ts:599:22
+Parsing ecmascript source code failed
+[0m [90m 597 |[39m }
+ [90m 598 |[39m
+[31m[1m>[22m[39m[90m 599 |[39m   [36masync[39m runWeekTuning(userId[33m:[39m string[33m,[39m weekId[33m:[39m string[33m,[39m instruction[33m:[39m string) {
+ [90m     |[39m                      [31m[1m^[22m[39m
+ [90m 600 |[39m     [36mconst[39m dayPlans [33m=[39m [36mawait[39m prisma[33m.[39mcalendarDayPlan[33m.[39mfindMany({
+ [90m 601 |[39m       where[33m:[39m {
+ [90m 602 |[39m         calendarWeekId[33m:[39m weekId[33m,[39m[0m
+
+Expected '=>', got '('
+
+Import trace:
+  Server Component:
+    ./lib/agents/orchestrator.ts
+    ./app/(protected)/progress/page.tsx
+
+
+⨯ ./lib/agents/orchestrator.ts:599:22
+Parsing ecmascript source code failed
+[0m [90m 597 |[39m }
+ [90m 598 |[39m
+[31m[1m>[22m[39m[90m 599 |[39m   [36masync[39m runWeekTuning(userId[33m:[39m string[33m,[39m weekId[33m:[39m string[33m,[39m instruction[33m:[39m string) {
+ [90m     |[39m                      [31m[1m^[22m[39m
+ [90m 600 |[39m     [36mconst[39m dayPlans [33m=[39m [36mawait[39m prisma[33m.[39mcalendarDayPlan[33m.[39mfindMany({
+ [90m 601 |[39m       where[33m:[39m {
+ [90m 602 |[39m         calendarWeekId[33m:[39m weekId[33m,[39m[0m
+
+Expected '=>', got '('
+
+Import trace:
+  Server Component:
+    ./lib/agents/orchestrator.ts
+    ./app/(protected)/progress/page.tsx
+
+
+⨯ ./lib/agents/orchestrator.ts:599:22
+Parsing ecmascript source code failed
+[0m [90m 597 |[39m }
+ [90m 598 |[39m
+[31m[1m>[22m[39m[90m 599 |[39m   [36masync[39m runWeekTuning(userId[33m:[39m string[33m,[39m weekId[33m:[39m string[33m,[39m instruction[33m:[39m string) {
+ [90m     |[39m                      [31m[1m^[22m[39m
+ [90m 600 |[39m     [36mconst[39m dayPlans [33m=[39m [36mawait[39m prisma[33m.[39mcalendarDayPlan[33m.[39mfindMany({
+ [90m 601 |[39m       where[33m:[39m {
+ [90m 602 |[39m         calendarWeekId[33m:[39m weekId[33m,[39m[0m
+
+Expected '=>', got '('
+
+Import trace:
+  Server Component:
+    ./lib/agents/orchestrator.ts
+    ./app/(protected)/progress/page.tsx
+
+
+⨯ ./lib/agents/orchestrator.ts:599:22
+Parsing ecmascript source code failed
+[0m [90m 597 |[39m }
+ [90m 598 |[39m
+[31m[1m>[22m[39m[90m 599 |[39m   [36masync[39m runWeekTuning(userId[33m:[39m string[33m,[39m weekId[33m:[39m string[33m,[39m instruction[33m:[39m string) {
+ [90m     |[39m                      [31m[1m^[22m[39m
+ [90m 600 |[39m     [36mconst[39m dayPlans [33m=[39m [36mawait[39m prisma[33m.[39mcalendarDayPlan[33m.[39mfindMany({
+ [90m 601 |[39m       where[33m:[39m {
+ [90m 602 |[39m         calendarWeekId[33m:[39m weekId[33m,[39m[0m
+
+Expected '=>', got '('
+
+Import trace:
+  Server Component:
+    ./lib/agents/orchestrator.ts
+    ./app/(protected)/progress/page.tsx
+
+
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:98:21)
+   96 |         findMany: (args: unknown) => Promise<Array<{ id: string; text: string; createdAt: Date }>>;
+   97 |       };
+>  98 |     }).planCritique.findMany({
+      |                     ^
+   99 |       where: { userId: user.id, isActive: true },
+  100 |       orderBy: { createdAt: "asc" },
+  101 |     }), {
+  digest: '374938589'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:98:21)
+   96 |         findMany: (args: unknown) => Promise<Array<{ id: string; text: string; createdAt: Date }>>;
+   97 |       };
+>  98 |     }).planCritique.findMany({
+      |                     ^
+   99 |       where: { userId: user.id, isActive: true },
+  100 |       orderBy: { createdAt: "asc" },
+  101 |     }), {
+  digest: '374938589'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:98:21)
+   96 |         findMany: (args: unknown) => Promise<Array<{ id: string; text: string; createdAt: Date }>>;
+   97 |       };
+>  98 |     }).planCritique.findMany({
+      |                     ^
+   99 |       where: { userId: user.id, isActive: true },
+  100 |       orderBy: { createdAt: "asc" },
+  101 |     }), {
+  digest: '3047699217'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:98:21)
+   96 |         findMany: (args: unknown) => Promise<Array<{ id: string; text: string; createdAt: Date }>>;
+   97 |       };
+>  98 |     }).planCritique.findMany({
+      |                     ^
+   99 |       where: { userId: user.id, isActive: true },
+  100 |       orderBy: { createdAt: "asc" },
+  101 |     }), {
+  digest: '4015177046'
+}
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:100:25)
+   98 |       orderBy: { createdAt: "desc" },
+   99 |     }),
+> 100 |     prisma.planCritique.findMany({
+      |                         ^
+  101 |       where: { userId: user.id, isActive: true },
+  102 |       orderBy: { createdAt: "asc" },
+  103 |     }), {
+  digest: '4227526932'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:100:25)
+   98 |       orderBy: { createdAt: "desc" },
+   99 |     }),
+> 100 |     prisma.planCritique.findMany({
+      |                         ^
+  101 |       where: { userId: user.id, isActive: true },
+  102 |       orderBy: { createdAt: "asc" },
+  103 |     }), {
+  digest: '4227526932'
+}
+⨯ TypeError: Cannot read properties of undefined (reading 'findMany')
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:100:25)
+   98 |       orderBy: { createdAt: "desc" },
+   99 |     }),
+> 100 |     prisma.planCritique.findMany({
+      |                         ^
+  101 |       where: { userId: user.id, isActive: true },
+  102 |       orderBy: { createdAt: "asc" },
+  103 |     }), {
+  digest: '4227526932'
+}

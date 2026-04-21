@@ -13,7 +13,7 @@ type InlineInfoTipProps = {
 export function InlineInfoTip({ title, children, className, panelClassName }: InlineInfoTipProps) {
   return (
     <details className={cn("group relative inline-block", className)}>
-      <summary className="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full border border-white/12 bg-white/6 text-xs font-semibold text-main transition-colors hover:bg-white/12 [&::-webkit-details-marker]:hidden">
+      <summary className="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-semibold text-main transition-colors hover:bg-slate-200 [&::-webkit-details-marker]:hidden">
         ?
       </summary>
       <div

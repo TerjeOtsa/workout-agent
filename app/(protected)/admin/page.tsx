@@ -178,7 +178,7 @@ export default async function AdminPage() {
                       <td className="px-3 py-3">
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            run.status === "SUCCESS" ? "bg-emerald-400/18 text-emerald-100" : "bg-rose-400/18 text-rose-100"
+                            run.status === "SUCCESS" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
                           }`}
                         >
                           {run.status}

@@ -6,6 +6,7 @@ import { agentOrchestrator } from "@/lib/agents/orchestrator";
 const planWeekSchema = z.object({
   rawText: z.string().trim().min(1, "Training prompt is required."),
   referenceDate: z.string().trim().optional(),
+  durationWeeks: z.number().int().min(1).max(16).optional(),
   structuredOverrides: z
     .object({
       frequencyMin: z.number().int().min(1).max(7).nullable().optional(),
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
       const referenceDate = input.referenceDate ? new Date(input.referenceDate) : undefined;
       const result = await agentOrchestrator.runOnboarding(user.id, input.rawText, {
         referenceDate: referenceDate && !Number.isNaN(referenceDate.getTime()) ? referenceDate : undefined,
+        durationWeeks: input.durationWeeks,
         structuredOverrides: input.structuredOverrides,
       });
 

@@ -1,5 +1,5 @@
-import { Prisma, SplitType } from "@prisma/client";
-import { format, startOfDay } from "date-fns";
+import { Prisma, SessionStatus, SplitType } from "@prisma/client";
+import { addDays, format, startOfDay } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { IntakeAgent } from "@/lib/agents/intakeAgent";
 import { buildWeekSchedule, SchedulerAgent } from "@/lib/agents/schedulerAgent";
@@ -153,6 +153,21 @@ function hasGoalOverrides(overrides?: GoalProfileOverrides) {
   });
 }
 
+function clampDurationWeeks(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return 1;
+  }
+  return Math.max(1, Math.min(16, Math.floor(value)));
+}
+
+function parseDurationWeeksFromStructuredGoal(structuredGoal: Prisma.JsonValue | null | undefined) {
+  if (!structuredGoal || typeof structuredGoal !== "object" || Array.isArray(structuredGoal)) {
+    return 1;
+  }
+  const rawDurationWeeks = (structuredGoal as Record<string, unknown>).durationWeeks;
+  return typeof rawDurationWeeks === "number" ? clampDurationWeeks(rawDurationWeeks) : 1;
+}
+
 export class AgentOrchestrator {
   private intake = new IntakeAgent();
   private scheduler = new SchedulerAgent();
@@ -170,11 +185,20 @@ export class AgentOrchestrator {
     options?: {
       referenceDate?: Date;
       structuredOverrides?: GoalProfileOverrides;
+      durationWeeks?: number;
     },
   ): Promise<OnboardingPipelineResult> {
     const agentModeEnabled = isAgentOrchestrationEnabled();
     const weekStartDate = startOfDay(options?.referenceDate ?? new Date());
     const generatedAtIso = new Date().toISOString();
+    const durationWeeks = clampDurationWeeks(options?.durationWeeks ?? 1);
+
+    const activeCritiques = await prisma.planCritique.findMany({
+      where: { userId, isActive: true },
+      select: { text: true },
+      orderBy: { createdAt: "asc" },
+    });
+    const critiqueTexts = activeCritiques.map((c) => c.text);
 
     const docs = await prisma.healthDocument.findMany({ where: { userId } });
     const baseIntakeResult = agentModeEnabled
@@ -209,6 +233,7 @@ export class AgentOrchestrator {
       ? await this.scheduler.run(userId, {
           goalProfile: intakeResult.goalProfile,
           weekStartDate,
+          critiques: critiqueTexts,
         })
       : {
           days: buildWeekSchedule({
@@ -224,6 +249,7 @@ export class AgentOrchestrator {
           scheduledDays: schedulerResult.days,
           availableExercises,
           ragSnippets: rag.snippets,
+          critiques: critiqueTexts,
         })
       : {
           dayPlans: buildWorkoutDayPlansDeterministic({
@@ -287,12 +313,22 @@ export class AgentOrchestrator {
             layoutFeedback,
             constraintFeedback,
             ptFeedback,
+            durationWeeks,
             generatedAt: generatedAtIso,
             requestExecution,
           },
         },
       });
     });
+
+    // Create a TrainingProgram if generating more than one week
+    let programId: string | undefined;
+    if (durationWeeks > 1) {
+      const program = await prisma.trainingProgram.create({
+        data: { userId, weekCount: durationWeeks },
+      });
+      programId = program.id;
+    }
 
     const week = await prisma.calendarWeek.upsert({
       where: {
@@ -304,10 +340,14 @@ export class AgentOrchestrator {
       create: {
         userId,
         startDate: weekStartDate,
+        programId: programId ?? null,
+        weekNumber: programId ? 1 : null,
         notes: `${constraintFeedback}\n${layoutFeedback}\n${ptFeedback}\nGenerated: ${generatedAtIso}`,
       },
       update: {
         updatedAt: new Date(),
+        programId: programId ?? null,
+        weekNumber: programId ? 1 : null,
         notes: `${constraintFeedback}\n${layoutFeedback}\n${ptFeedback}\nGenerated: ${generatedAtIso}`,
       },
     });
@@ -354,6 +394,67 @@ export class AgentOrchestrator {
     });
 
     const dayPlans = await Promise.all(dayPlanCreates);
+
+    // For multi-week programs, copy week 1 structure to future weeks
+    if (programId && durationWeeks > 1) {
+      const week1DayPlans = await prisma.calendarDayPlan.findMany({
+        where: { calendarWeekId: week.id },
+        orderBy: { dayOfWeek: "asc" },
+      });
+
+      for (let weekNum = 2; weekNum <= durationWeeks; weekNum++) {
+        const futureStartDate = addDays(weekStartDate, 7 * (weekNum - 1));
+        const futureWeek = await prisma.calendarWeek.upsert({
+          where: { userId_startDate: { userId, startDate: futureStartDate } },
+          create: {
+            userId,
+            programId,
+            weekNumber: weekNum,
+            startDate: futureStartDate,
+            notes: `Week ${weekNum} of ${durationWeeks}`,
+          },
+          update: {
+            programId,
+            weekNumber: weekNum,
+            updatedAt: new Date(),
+          },
+        });
+
+        await Promise.all(
+          week1DayPlans.map((dp) =>
+            prisma.calendarDayPlan.upsert({
+              where: {
+                calendarWeekId_dayOfWeek: {
+                  calendarWeekId: futureWeek.id,
+                  dayOfWeek: dp.dayOfWeek,
+                },
+              },
+              create: {
+                userId,
+                calendarWeekId: futureWeek.id,
+                date: addDays(futureStartDate, dp.dayOfWeek),
+                dayOfWeek: dp.dayOfWeek,
+                splitLabel: dp.splitLabel,
+                focus: dp.focus,
+                durationMinutes: dp.durationMinutes,
+                isRestDay: dp.isRestDay,
+                sessionPlan: dp.sessionPlan as Prisma.InputJsonValue ?? Prisma.JsonNull,
+              },
+              update: {
+                date: addDays(futureStartDate, dp.dayOfWeek),
+                splitLabel: dp.splitLabel,
+                focus: dp.focus,
+                durationMinutes: dp.durationMinutes,
+                isRestDay: dp.isRestDay,
+                sessionPlan: dp.sessionPlan as Prisma.InputJsonValue ?? Prisma.JsonNull,
+                sessionStatus: SessionStatus.PLANNED,
+              },
+            }),
+          ),
+        );
+      }
+    }
+
     return {
       goalProfile: intakeResult.goalProfile,
       scheduler: schedulerResult,
@@ -367,12 +468,14 @@ export class AgentOrchestrator {
     const goal = await prisma.goalProfile.findFirst({
       where: { userId, isActive: true },
       orderBy: { createdAt: "desc" },
+      select: { rawText: true, structuredGoal: true },
     });
     if (!goal) {
       return null;
     }
     return this.runOnboarding(userId, goal.rawText, {
       referenceDate: new Date(),
+      durationWeeks: parseDurationWeeksFromStructuredGoal(goal.structuredGoal),
     });
   }
 
@@ -496,15 +599,87 @@ export class AgentOrchestrator {
       }>;
     },
   ) {
+    const activeCritiques = await prisma.planCritique.findMany({
+      where: { userId, isActive: true },
+      select: { text: true },
+      orderBy: { createdAt: "asc" },
+    });
     const availableExercises = await prisma.exercise.findMany();
     const payload = {
       ...input,
       availableExercises,
+      critiques: activeCritiques.map((critique) => critique.text),
     };
     if (!isAgentOrchestrationEnabled()) {
       return tuneSessionPlanDeterministic(payload);
     }
     return this.sessionTuning.run(userId, payload);
+  }
+
+  async runWeekTuning(userId: string, weekId: string, instruction: string) {
+    const dayPlans = await prisma.calendarDayPlan.findMany({
+      where: {
+        calendarWeekId: weekId,
+        userId,
+        isRestDay: false,
+        sessionStatus: SessionStatus.PLANNED,
+        workoutSessions: { none: {} },
+      },
+    });
+
+    if (dayPlans.length === 0) {
+      return { updated: 0, summary: "No unstarted training days found in this week." };
+    }
+
+    const availableExercises = await prisma.exercise.findMany();
+
+    const results = await Promise.all(
+      dayPlans.map(async (dp) => {
+        const currentExercises = (
+          dp.sessionPlan &&
+          typeof dp.sessionPlan === "object" &&
+          "exercises" in dp.sessionPlan &&
+          Array.isArray((dp.sessionPlan as Record<string, unknown>).exercises)
+            ? (dp.sessionPlan as Record<string, unknown>).exercises
+            : []
+        ) as Array<{
+          exerciseName: string;
+          prescribedSets: number;
+          prescribedRepRange: string;
+          prescribedRpe: number;
+          notes?: string;
+        }>;
+
+        const tuned = await this.runSessionTuning(userId, {
+          instruction,
+          splitLabel: dp.splitLabel,
+          focus: dp.focus,
+          currentExercises,
+        });
+
+        const existingMeta =
+          dp.sessionPlan && typeof dp.sessionPlan === "object"
+            ? (dp.sessionPlan as Record<string, unknown>)
+            : {};
+
+        await prisma.calendarDayPlan.updateMany({
+          where: { id: dp.id, userId },
+          data: {
+            sessionPlan: {
+              ...existingMeta,
+              exercises: tuned.updatedExercises,
+              tuningSummary: tuned.summary,
+              requestExecution: tuned.requestExecution,
+              lastTunedInstruction: instruction,
+            } as Prisma.InputJsonValue,
+          },
+        });
+
+        return tuned.summary;
+      }),
+    );
+
+    return { updated: results.length, summary: results[0] ?? "Done." };
   }
 }
 

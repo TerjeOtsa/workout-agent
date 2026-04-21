@@ -1,0 +1,17 @@
+
+> overload-coach@0.1.0 dev
+> next dev --port 3002
+
+▲ Next.js 16.1.6 (Turbopack)
+- Local:         http://localhost:3002
+- Network:       http://192.168.72.89:3002
+- Environments: .env.local, .env
+
+✓ Starting...
+Creating turbopack project { dir: 'C:\\Users\\terje\\workout agent', testMode: true }
+✓ Ready in 1348ms
+ GET /nutrition 200 in 2.5s (compile: 1494ms, render: 980ms)
+ POST /api/auth/login 200 in 269ms (compile: 143ms, render: 126ms)
+ POST /api/v1/agents/plan-week 200 in 53s (compile: 80ms, render: 53s)
+ GET /nutrition 200 in 389ms (compile: 208ms, render: 181ms)
+[?25h

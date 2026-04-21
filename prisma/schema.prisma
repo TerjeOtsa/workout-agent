@@ -80,6 +80,8 @@ model User {
   agentRunLogs          AgentRunLog[]
   weekRegenCounters     WeekRegenCounter[]
   sessions              Session[]
+  trainingPrograms      TrainingProgram[]
+  planCritiques         PlanCritique[]
 }
 
 model GoalProfile {
@@ -105,18 +107,45 @@ model GoalProfile {
   @@index([userId, isActive])
 }
 
-model CalendarWeek {
-  id        String            @id @default(cuid())
+model TrainingProgram {
+  id           String         @id @default(cuid())
+  userId       String
+  weekCount    Int            @default(1)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weeks        CalendarWeek[]
+
+  @@index([userId])
+}
+
+model PlanCritique {
+  id        String   @id @default(cuid())
   userId    String
-  startDate DateTime
-  notes     String?
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dayPlans  CalendarDayPlan[]
+  text      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+}
+
+model CalendarWeek {
+  id          String            @id @default(cuid())
+  userId      String
+  programId   String?
+  weekNumber  Int?
+  startDate   DateTime
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program     TrainingProgram?  @relation(fields: [programId], references: [id], onDelete: SetNull)
+  dayPlans    CalendarDayPlan[]
 
   @@unique([userId, startDate])
   @@index([userId])
+  @@index([programId])
 }
 
 model CalendarDayPlan {

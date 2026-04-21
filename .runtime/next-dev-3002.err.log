@@ -1,0 +1,67 @@
+⨯ ReferenceError: MealIdeaForm is not defined
+    at NutritionPage (app\(protected)\nutrition\page.tsx:459:16)
+  457 |               subtitleClassName="text-base"
+  458 |             >
+> 459 |               <MealIdeaForm defaultValue={ideaQuery} />
+      |                ^
+  460 |
+  461 |               {mealIdeas ? (
+  462 |                 <div className="mt-4 flex flex-wrap items-center gap-2"> {
+  digest: '3176330728'
+}
+⨯ ReferenceError: mealTabHref is not defined
+    at NutritionPage (app\(protected)\nutrition\page.tsx:296:21)
+  294 |           Calorie Prepping
+  295 |         </Link>
+> 296 |         <Link href={mealTabHref} prefetch={false} className="segmented-tab" data-active={activeTab === "meal"}>
+      |                     ^
+  297 |           Meal Prepping
+  298 |         </Link>
+  299 |       </div> {
+  digest: '3792400754'
+}
+⨯ ReferenceError: MealIdeaForm is not defined
+    at NutritionPage (app\(protected)\nutrition\page.tsx:453:16)
+  451 |               subtitleClassName="text-base"
+  452 |             >
+> 453 |               <MealIdeaForm defaultValue={ideaQuery} />
+      |                ^
+  454 |
+  455 |               {mealIdeas ? (
+  456 |                 <div className="mt-4 flex flex-wrap items-center gap-2"> {
+  digest: '3156961860'
+}
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+⨯ ReferenceError: PendingSubmitButton is not defined
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:154:14)
+  152 |
+  153 |           <div className="flex flex-wrap items-center gap-3">
+> 154 |             <PendingSubmitButton
+      |              ^
+  155 |               idleLabel="Build plan"
+  156 |               pendingLabel="Building plan..."
+  157 |               className="btn-primary px-5 py-3 text-base" {
+  digest: '436518634'
+}
+⨯ ReferenceError: PendingSubmitButton is not defined
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:154:14)
+  152 |
+  153 |           <div className="flex flex-wrap items-center gap-3">
+> 154 |             <PendingSubmitButton
+      |              ^
+  155 |               idleLabel="Build plan"
+  156 |               pendingLabel="Building plan..."
+  157 |               className="btn-primary px-5 py-3 text-base" {
+  digest: '436518634'
+}
+⨯ ReferenceError: WEEK_OPTIONS is not defined
+    at OnboardingPage (app\(protected)\onboarding\page.tsx:104:33)
+  102 |       ? Math.max(1, Math.min(16, Math.floor(structuredGoal.durationWeeks)))
+  103 |       : 1;
+> 104 |   const selectedDurationWeeks = WEEK_OPTIONS.some((weeks) => weeks === rawSelectedDuration)
+      |                                 ^
+  105 |     ? rawSelectedDuration
+  106 |     : 1;
+  107 |   const focusAreas = toStringArray(structuredGoal?.focusAreas); {
+  digest: '1690474253'
+}

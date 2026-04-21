@@ -164,11 +164,22 @@ function sanitizeLlmWeek(
     if (!llmDay) {
       return day;
     }
+    const splitLabel = llmDay.splitLabel.trim();
+    const focus = llmDay.focus.trim();
+    if (llmDay.isRestDay) {
+      return {
+        ...day,
+        splitLabel: "Rest",
+        focus: "Recovery",
+        isRestDay: true,
+        durationMinutes: clamp(llmDay.durationMinutes, 15, 60),
+      };
+    }
     return {
       ...day,
-      splitLabel: llmDay.splitLabel,
-      focus: llmDay.focus,
-      isRestDay: llmDay.isRestDay,
+      splitLabel: splitLabel || day.splitLabel,
+      focus: focus || day.focus,
+      isRestDay: false,
       durationMinutes: clamp(llmDay.durationMinutes, 15, 180),
     };
   });
@@ -193,6 +204,13 @@ export class SchedulerAgent extends BaseAgent<SchedulerAgentInput, SchedulerAgen
       userPrompt: [
         "Return JSON only.",
         `Goal profile: ${JSON.stringify(input.goalProfile)}`,
+        ...(input.critiques && input.critiques.length > 0
+          ? [
+              `User preferences and past feedback (apply when deciding weekly structure):\n${input.critiques
+                .map((critique) => `- ${critique}`)
+                .join("\n")}`,
+            ]
+          : []),
         `Deterministic draft: ${JSON.stringify(deterministicDays.map((day) => ({
           dayOfWeek: day.dayOfWeek,
           splitLabel: day.splitLabel,

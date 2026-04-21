@@ -166,6 +166,23 @@ function isLikelyTransientNetworkError(error: unknown) {
   );
 }
 
+function modelUsesPromptReasoningControl(model: string) {
+  return model.toLowerCase().includes("nemotron");
+}
+
+function applyReasoningDirective(systemPrompt: string, model: string, enableThinking: boolean) {
+  if (!modelUsesPromptReasoningControl(model)) {
+    return systemPrompt;
+  }
+
+  const trimmed = systemPrompt.trimStart();
+  if (trimmed.startsWith("/no_think") || trimmed.startsWith("/think")) {
+    return systemPrompt;
+  }
+
+  return enableThinking ? `/think\n${systemPrompt}` : `/no_think\n${systemPrompt}`;
+}
+
 export class NvidiaProvider implements LlmProvider {
   private readonly apiKey: string;
   private readonly model: string;
@@ -585,6 +602,7 @@ export class NvidiaProvider implements LlmProvider {
     let lastErrorMessage = "NVIDIA request failed.";
     const responseFormat = this.buildResponseFormat(input.responseFormat);
     const useStream = this.stream && (input.responseFormat?.type ?? "text") === "text";
+    const systemPrompt = applyReasoningDirective(input.systemPrompt, this.model, this.enableThinking);
 
     const payload: Record<string, unknown> = {
       model: this.model,
@@ -595,7 +613,7 @@ export class NvidiaProvider implements LlmProvider {
       repetition_penalty: this.repetitionPenalty,
       stream: useStream,
       messages: [
-        { role: "system", content: input.systemPrompt },
+        { role: "system", content: systemPrompt },
         { role: "user", content: input.userPrompt },
       ],
       chat_template_kwargs: {

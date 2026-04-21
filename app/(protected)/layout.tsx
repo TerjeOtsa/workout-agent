@@ -12,7 +12,7 @@ export default async function ProtectedLayout({
   const canAccessAdmin = user.role === "ADMIN" || user.canManageUsers;
 
   return (
-    <div className="min-h-screen text-slate-100">
+    <div className="min-h-screen">
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-[230px_1fr]">
         <SidebarNav showAdmin={canAccessAdmin} />
         <div className="p-4 md:p-5">

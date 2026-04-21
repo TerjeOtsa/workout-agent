@@ -32,16 +32,39 @@ function getAdherenceStatus(percent: number) {
   return "Low consistency";
 }
 
+function getAdherenceColor(percent: number) {
+  if (percent >= 85) return "text-emerald-600";
+  if (percent >= 65) return "text-amber-600";
+  return "text-rose-600";
+}
+
 function getFatigueStatus(value: number) {
   if (value <= 4) return "Low fatigue";
   if (value <= 7) return "Manageable fatigue";
   return "High fatigue";
 }
 
+function getFatigueColor(value: number) {
+  if (value <= 4) return "text-emerald-600";
+  if (value <= 7) return "text-amber-600";
+  return "text-rose-600";
+}
+
 function getBodyweightStatus(delta: number) {
   if (delta > 0.3) return "Trending up";
   if (delta < -0.3) return "Trending down";
   return "Mostly stable";
+}
+
+function getBodyweightColor(delta: number) {
+  if (Math.abs(delta) <= 0.3) return "text-emerald-600";
+  return "text-amber-600";
+}
+
+function getStreakColor(streak: number) {
+  if (streak >= 7) return "text-emerald-600";
+  if (streak >= 3) return "text-amber-600";
+  return "text-slate-500";
 }
 
 function getActionLabel(action: string) {
@@ -53,18 +76,13 @@ function getActionLabel(action: string) {
 }
 
 function getActionClass(action: string) {
-  if (action === "increase") return "bg-emerald-400/18 text-emerald-100";
-  if (action === "hold") return "bg-white/10 text-soft";
-  if (action === "decrease") return "bg-amber-400/18 text-amber-100";
-  if (action === "deload") return "bg-rose-400/18 text-rose-100";
-  return "bg-white/10 text-soft";
+  if (action === "increase") return "bg-emerald-100 text-emerald-700";
+  if (action === "hold") return "bg-slate-100 text-slate-600";
+  if (action === "decrease") return "bg-amber-100 text-amber-700";
+  if (action === "deload") return "bg-rose-100 text-rose-700";
+  return "bg-slate-100 text-slate-600";
 }
 
-function getConfidenceClass(confidenceBand: "low" | "medium" | "high") {
-  if (confidenceBand === "high") return "bg-emerald-400/18 text-emerald-100";
-  if (confidenceBand === "medium") return "bg-amber-400/18 text-amber-100";
-  return "bg-rose-400/18 text-rose-100";
-}
 
 function mapMuscleGroupToBodyPart(muscleGroup: string) {
   if (muscleGroup === "chest") return "chest" as const;
@@ -298,57 +316,70 @@ export default async function ProgressPage() {
 
   return (
     <main className="space-y-4 pb-16">
-      <Card title="Progress" subtitle="Use this page to see whether training is working and what next week should look like.">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.45fr)_300px]">
-          <div className="panel-soft p-4">
-            <p className="section-kicker">Current focus</p>
-            <ul className="mt-2 space-y-2 text-sm leading-6 text-soft">
-              {priorities.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="panel-soft p-4">
-            <p className="section-kicker">How to read this page</p>
-            <p className="mt-2 text-sm leading-6 text-soft">
-              Start with the four headline signals. Then check next-week targets. Use the glossary button if any term is unfamiliar.
-            </p>
-          </div>
+      {priorities.length > 0 ? (
+        <div className="panel-soft p-4">
+          <p className="section-kicker mb-2">Focus this week</p>
+          <ul className="space-y-1 text-sm text-soft">
+            {priorities.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
-      </Card>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Card title="Adherence">
-          <p className="text-3xl font-semibold text-main">{adherencePercent}%</p>
-          <p className="mt-2 text-sm font-medium text-soft">{getAdherenceStatus(adherencePercent)}</p>
-          <p className="mt-1 text-sm leading-6 text-muted">Higher adherence makes progress much easier to predict.</p>
+        <Card
+          title="Adherence"
+          className={cn(
+            "border-l-[3px]",
+            adherencePercent >= 85 ? "border-l-emerald-400" : adherencePercent >= 65 ? "border-l-amber-400" : "border-l-rose-400",
+          )}
+        >
+          <p className={cn("text-3xl font-semibold", getAdherenceColor(adherencePercent))}>{adherencePercent}%</p>
+          <p className={cn("mt-2 text-sm font-semibold", getAdherenceColor(adherencePercent))}>{getAdherenceStatus(adherencePercent)}</p>
         </Card>
-        <Card title="Fatigue signal">
-          <p className="text-3xl font-semibold text-main">{analytics.fatigueTrend.toFixed(1)}</p>
-          <p className="mt-2 text-sm font-medium text-soft">{getFatigueStatus(analytics.fatigueTrend)}</p>
-          <p className="mt-1 text-sm leading-6 text-muted">If this keeps rising, weekly load should become more conservative.</p>
+        <Card
+          title="Fatigue"
+          className={cn(
+            "border-l-[3px]",
+            analytics.fatigueTrend <= 4 ? "border-l-emerald-400" : analytics.fatigueTrend <= 7 ? "border-l-amber-400" : "border-l-rose-400",
+          )}
+        >
+          <p className={cn("text-3xl font-semibold", getFatigueColor(analytics.fatigueTrend))}>{analytics.fatigueTrend.toFixed(1)}</p>
+          <p className={cn("mt-2 text-sm font-semibold", getFatigueColor(analytics.fatigueTrend))}>{getFatigueStatus(analytics.fatigueTrend)}</p>
         </Card>
-        <Card title="Bodyweight delta">
-          <p className="text-3xl font-semibold text-main">{analytics.bodyweightDelta.toFixed(1)} kg</p>
-          <p className="mt-2 text-sm font-medium text-soft">{getBodyweightStatus(analytics.bodyweightDelta)}</p>
-          <p className="mt-1 text-sm leading-6 text-muted">Use this to check whether nutrition is supporting your goal direction.</p>
+        <Card
+          title="Bodyweight"
+          className={cn("border-l-[3px]", Math.abs(analytics.bodyweightDelta) <= 0.3 ? "border-l-emerald-400" : "border-l-amber-400")}
+        >
+          <p className={cn("text-3xl font-semibold", getBodyweightColor(analytics.bodyweightDelta))}>
+            {analytics.bodyweightDelta > 0 ? "+" : ""}{analytics.bodyweightDelta.toFixed(1)} kg
+          </p>
+          <p className={cn("mt-2 text-sm font-semibold", getBodyweightColor(analytics.bodyweightDelta))}>{getBodyweightStatus(analytics.bodyweightDelta)}</p>
         </Card>
-        <Card title="Workout streak">
-          <p className="text-3xl font-semibold text-main">{user.workoutStreakCount}</p>
-          <p className="mt-2 text-sm font-medium text-soft">Best {user.workoutStreakBest}</p>
-          <p className="mt-1 text-sm leading-6 text-muted">Increments when you finish a full workout session.</p>
+        <Card
+          title="Streak"
+          className={cn(
+            "border-l-[3px]",
+            user.workoutStreakCount >= 7 ? "border-l-emerald-400" : user.workoutStreakCount >= 3 ? "border-l-amber-400" : "border-l-slate-300",
+          )}
+        >
+          <div className="flex items-baseline gap-2">
+            <p className={cn("text-3xl font-semibold", getStreakColor(user.workoutStreakCount))}>{user.workoutStreakCount}</p>
+            <span className="text-sm font-medium text-muted">days</span>
+          </div>
+          <p className="mt-2 text-sm font-medium text-muted">Best: {user.workoutStreakBest} days</p>
         </Card>
       </div>
 
-      <Card title="Next week targets" subtitle="These are the recommended changes for your next training week.">
-        {overload.readinessMessage ? <div className="callout-warning mb-3 text-sm">{overload.readinessMessage}</div> : null}
-        <div className="panel-soft mb-3 p-3 text-sm leading-6 text-soft">
-          Add load = modest increase. Hold = repeat current loading. Reduce = small step back. Deload = planned easier week.
-        </div>
+      <Card title="Next week targets">
+        {overload.readinessMessage ? (
+          <div className="callout-warning mb-3 text-sm">{overload.readinessMessage}</div>
+        ) : null}
         {lowConfidenceQuestions.length > 0 ? (
           <div className="callout-warning mb-3">
             <p className="text-xs font-semibold uppercase tracking-wide">More context needed</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
               {lowConfidenceQuestions.map((question) => (
                 <li key={question}>{question}</li>
               ))}
@@ -360,12 +391,11 @@ export default async function ProgressPage() {
           <table className="text-sm">
             <thead className="text-left">
               <tr>
-                <th className="px-3 py-2">Exercise</th>
-                <th className="px-3 py-2">Current</th>
-                <th className="px-3 py-2">Next week</th>
-                <th className="px-3 py-2">Decision</th>
-                <th className="px-3 py-2">Confidence</th>
-                <th className="px-3 py-2">Reason</th>
+                <th className="px-3 py-2.5">Exercise</th>
+                <th className="px-3 py-2.5">Current</th>
+                <th className="px-3 py-2.5">Next week</th>
+                <th className="px-3 py-2.5">Action</th>
+                <th className="px-3 py-2.5">Reason</th>
               </tr>
             </thead>
             <tbody>
@@ -375,54 +405,20 @@ export default async function ProgressPage() {
                     <td className="px-3 py-3 font-medium text-main">{rec.exerciseName}</td>
                     <td className="px-3 py-3 text-soft">{rec.currentLoadKg.toFixed(1)} kg</td>
                     <td className="px-3 py-3 text-soft">
-                      {rec.nextLoadKg.toFixed(1)} kg | {rec.nextSets} sets
+                      {rec.nextLoadKg.toFixed(1)} kg · {rec.nextSets} sets
                     </td>
                     <td className="px-3 py-3">
                       <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", getActionClass(rec.action))}>
                         {getActionLabel(rec.action)}
                       </span>
                     </td>
-                    <td className="px-3 py-3">
-                      <div className="space-y-2">
-                        <span
-                          className={cn(
-                            "inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize",
-                            getConfidenceClass(rec.confidenceBand),
-                          )}
-                        >
-                          {rec.confidenceBand} {Math.round(rec.confidenceScore * 100)}%
-                        </span>
-                        <div className="h-2 w-24 rounded-full bg-white/10">
-                          <div
-                            className={cn(
-                              "h-2 rounded-full",
-                              rec.confidenceBand === "high"
-                                ? "bg-emerald-400"
-                                : rec.confidenceBand === "medium"
-                                  ? "bg-amber-400"
-                                  : "bg-rose-400",
-                            )}
-                            style={{ width: `${Math.min(100, Math.max(6, Math.round(rec.confidenceScore * 100)))}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-xs leading-6 text-muted">
-                      <p>{rec.reason}</p>
-                      {rec.confidenceBand === "low" && rec.clarifyingQuestions && rec.clarifyingQuestions.length > 0 ? (
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] text-amber-100">
-                          {rec.clarifyingQuestions.map((question) => (
-                            <li key={`${rec.exerciseName}-${question}`}>{question}</li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </td>
+                    <td className="px-3 py-3 text-xs leading-5 text-muted">{rec.reason}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="px-3 py-3 text-muted" colSpan={6}>
-                    {overload.readinessMessage ?? "No recommendation data yet. Log a few sessions with sets and RPE first."}
+                  <td className="px-3 py-3 text-muted" colSpan={5}>
+                    {overload.readinessMessage ?? "No data yet. Log a few sessions first."}
                   </td>
                 </tr>
               )}
@@ -431,16 +427,11 @@ export default async function ProgressPage() {
         </div>
       </Card>
 
-      <Card
-        title="Exercise progress"
-        subtitle="Pick a body part, then pick an exercise. The chart shows the heaviest set you logged in each session."
-        titleClassName="text-xl md:text-2xl"
-        subtitleClassName="text-base"
-      >
+      <Card title="Exercise progress">
         <ExerciseProgressExplorer entries={exerciseProgressEntries} />
       </Card>
 
-      <Card title="Bodyweight and volume" subtitle="Track bodyweight regularly and monitor where your weekly work is going.">
+      <Card title="Bodyweight &amp; volume">
         <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
           <div>
             <form action={logBodyweightAction} className="mb-4 flex flex-col gap-2">
@@ -482,9 +473,9 @@ export default async function ProgressPage() {
                       <span className="capitalize">{muscle.replaceAll("_", " ")}</span>
                       <span>{volume.toFixed(0)}</span>
                     </div>
-                    <div className="h-2 rounded-full bg-white/10">
+                    <div className="h-2 rounded-full bg-slate-200">
                       <div
-                        className="h-2 rounded-full bg-teal-400"
+                        className="h-2 rounded-full bg-teal-600"
                         style={{
                           width: `${Math.min(100, (volume / maxVolume) * 100)}%`,
                         }}

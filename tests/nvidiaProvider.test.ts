@@ -134,4 +134,34 @@ describe("NvidiaProvider", () => {
       }),
     ).rejects.toThrow("timed out after 10 ms");
   });
+
+  it("adds /no_think for nemotron models when reasoning is disabled", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        choices: [{ message: { content: "ok" } }],
+        usage: { total_tokens: 10 },
+      }),
+    );
+
+    const provider = new NvidiaProvider("test-key", "nvidia/llama-3.3-nemotron-super-49b-v1.5", {
+      fetchFn: fetchMock,
+      timeoutMs: 1000,
+      stream: false,
+      enableThinking: false,
+    });
+
+    await provider.generate({
+      systemPrompt: "system prompt",
+      userPrompt: "user",
+      responseFormat: { type: "text" },
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit];
+    const payload = JSON.parse(String(init.body)) as {
+      messages?: Array<{ role?: string; content?: string }>;
+    };
+
+    expect(payload.messages?.[0]?.role).toBe("system");
+    expect(payload.messages?.[0]?.content).toBe("/no_think\nsystem prompt");
+  });
 });

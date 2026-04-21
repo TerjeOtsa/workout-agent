@@ -469,6 +469,13 @@ function normalizeRepRange(value: string) {
   return `${lower}-${upper}`;
 }
 
+function fuzzyFindInLibrary(name: string, library: Map<string, Exercise>, exercises: Exercise[]) {
+  const exact = library.get(name.toLowerCase());
+  if (exact) return exact;
+  const normalized = normalizeExerciseKey(name);
+  return exercises.find((e) => normalizeExerciseKey(e.name) === normalized) ?? null;
+}
+
 function sanitizeLlmSessionPlan(
   plan: z.infer<typeof llmSessionTuningSchema>,
   input: SessionTuningAgentInput,
@@ -477,7 +484,7 @@ function sanitizeLlmSessionPlan(
   const library = new Map(input.availableExercises.map((exercise) => [exercise.name.toLowerCase(), exercise]));
   const sanitized = plan.updatedExercises
     .map((exercise) => {
-      const found = library.get(exercise.exerciseName.toLowerCase());
+      const found = fuzzyFindInLibrary(exercise.exerciseName, library, input.availableExercises);
       if (!found) {
         return null;
       }
@@ -499,10 +506,11 @@ function sanitizeLlmSessionPlan(
     })
     .filter((exercise): exercise is SessionPlanExerciseContract => Boolean(exercise));
 
-  return {
-    updatedExercises: sanitized.length > 0 ? sanitized : input.currentExercises,
-    summary: plan.summary.trim() || fallbackSummary,
-  };
+  const usedExercises = sanitized.length > 0 ? sanitized : input.currentExercises;
+  const summary = sanitized.length === 0
+    ? fallbackSummary
+    : plan.summary.trim() || fallbackSummary;
+  return { updatedExercises: usedExercises, summary };
 }
 
 export function tuneSessionPlanDeterministic(input: SessionTuningAgentInput): SessionTuningAgentOutput {
@@ -593,6 +601,13 @@ export class SessionTuningAgent extends BaseAgent<SessionTuningAgentInput, Sessi
         "Return JSON only.",
         `Instruction: ${input.instruction}`,
         `Split label: ${input.splitLabel ?? "unknown"}`,
+        ...(input.critiques && input.critiques.length > 0
+          ? [
+              `Persistent user preferences and past critique (keep these in mind while adjusting the session):\n${input.critiques
+                .map((critique) => `- ${critique}`)
+                .join("\n")}`,
+            ]
+          : []),
         `Current plan: ${JSON.stringify(input.currentExercises)}`,
         `Available exercises: ${JSON.stringify(input.availableExercises.map((exercise) => ({
           name: exercise.name,

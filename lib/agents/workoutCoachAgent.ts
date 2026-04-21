@@ -598,6 +598,17 @@ const llmWorkoutSchema = z.object({
   ),
 });
 
+function normalizeExerciseKey(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+function fuzzyFindExercise(name: string, byExactName: Map<string, Exercise>, exercises: Exercise[]) {
+  const exact = byExactName.get(name.toLowerCase());
+  if (exact) return exact;
+  const normalized = normalizeExerciseKey(name);
+  return exercises.find((e) => normalizeExerciseKey(e.name) === normalized) ?? null;
+}
+
 function sanitizeLlmDayPlans(
   llmDayPlans: z.infer<typeof llmWorkoutSchema>["dayPlans"],
   deterministic: WorkoutCoachAgentOutput["dayPlans"],
@@ -618,7 +629,7 @@ function sanitizeLlmDayPlans(
     const scheduledDay = input.scheduledDays.find((day) => day.dayOfWeek === dayPlan.dayOfWeek);
     const sanitizedExercises = llmDay.exercises
       .map((exercise) => {
-        const available = byAvailableName.get(exercise.exerciseName.toLowerCase());
+        const available = fuzzyFindExercise(exercise.exerciseName, byAvailableName, availableExercises);
         if (!available) {
           return null;
         }
@@ -867,21 +878,29 @@ export class WorkoutCoachAgent extends BaseAgent<WorkoutCoachAgentInput, Workout
       deterministicDayPlans,
     });
 
+    const userPromptLines = [
+      "Return JSON only.",
+      `Goal profile: ${JSON.stringify(input.goalProfile)}`,
+      `Scheduled days: ${JSON.stringify(input.scheduledDays.map((day) => ({
+        dayOfWeek: day.dayOfWeek,
+        splitLabel: day.splitLabel,
+        durationMinutes: day.durationMinutes,
+      })))}`,
+      `Filtered exercise library: ${JSON.stringify(serializeLlmExerciseLibrary(llmExercisePool))}`,
+      `Deterministic draft: ${JSON.stringify(serializeWorkoutDraft(deterministicDayPlans))}`,
+      "Keep the plan close to the deterministic draft size and omit notes unless they are truly needed.",
+      "Return shape: { dayPlans: [{ dayOfWeek, exercises: [{ exerciseName, prescribedSets, prescribedRepRange, prescribedRpe, notes? }] }] }",
+    ];
+    if (input.critiques && input.critiques.length > 0) {
+      userPromptLines.splice(
+        1,
+        0,
+        `User preferences and past feedback (apply these when selecting exercises and structure):\n${input.critiques.map((c) => `- ${c}`).join("\n")}`,
+      );
+    }
     const llmPlan = await generateStructuredOutputWithTrace({
       promptFileName: "workout-coach-agent.md",
-      userPrompt: [
-        "Return JSON only.",
-        `Goal profile: ${JSON.stringify(input.goalProfile)}`,
-        `Scheduled days: ${JSON.stringify(input.scheduledDays.map((day) => ({
-          dayOfWeek: day.dayOfWeek,
-          splitLabel: day.splitLabel,
-          durationMinutes: day.durationMinutes,
-        })))}`,
-        `Filtered exercise library: ${JSON.stringify(serializeLlmExerciseLibrary(llmExercisePool))}`,
-        `Deterministic draft: ${JSON.stringify(serializeWorkoutDraft(deterministicDayPlans))}`,
-        "Keep the plan close to the deterministic draft size and omit notes unless they are truly needed.",
-        "Return shape: { dayPlans: [{ dayOfWeek, exercises: [{ exerciseName, prescribedSets, prescribedRepRange, prescribedRpe, notes? }] }] }",
-      ].join("\n"),
+      userPrompt: userPromptLines.join("\n"),
       schema: llmWorkoutSchema,
       temperature: 0.1,
       maxOutputTokens: 1400,

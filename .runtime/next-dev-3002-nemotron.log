@@ -1,0 +1,53 @@
+
+> overload-coach@0.1.0 dev
+> next dev --port 3002
+
+▲ Next.js 16.1.6 (Turbopack)
+- Local:         http://localhost:3002
+- Network:       http://192.168.72.89:3002
+- Environments: .env.local, .env
+
+✓ Starting...
+Creating turbopack project { dir: 'C:\\Users\\terje\\workout agent', testMode: true }
+✓ Ready in 1361ms
+ GET /onboarding 200 in 3.0s (compile: 1814ms, render: 1191ms)
+ POST /api/auth/login 200 in 324ms (compile: 172ms, render: 152ms)
+ POST /api/v1/agents/plan-week 200 in 62s (compile: 849ms, render: 61s)
+ POST /api/auth/login 200 in 82ms (compile: 3ms, render: 79ms)
+ POST /api/v1/agents/plan-week 200 in 47s (compile: 2ms, render: 47s)
+ GET /calendar?updated=1776286875362 200 in 174ms (compile: 58ms, render: 116ms)
+ POST /onboarding 303 in 54s (compile: 13ms, render: 54s)
+ GET /workout/cmo0f89ka000dudm8parpldmd 200 in 1049ms (compile: 983ms, render: 66ms)
+ GET /onboarding 200 in 58ms (compile: 3ms, render: 55ms)
+ GET /calendar 200 in 81ms (compile: 4ms, render: 78ms)
+ GET /workout/cmo0f89kx000ludm8qam634j1 200 in 52ms (compile: 10ms, render: 43ms)
+ POST /workout/cmo0f89kx000ludm8qam634j1 200 in 14.6s (compile: 12ms, render: 14.6s)
+✓ Compiled in 271ms
+ GET /workout/cmo0f89kx000ludm8qam634j1 200 in 434ms (compile: 162ms, render: 272ms)
+ GET /workout/cmo0f89kx000ludm8qam634j1 200 in 148ms (compile: 18ms, render: 130ms)
+ GET /workout/cmo0f89kx000ludm8qam634j1 200 in 77ms (compile: 15ms, render: 63ms)
+✓ Compiled in 292ms
+ GET /workout/cmo0f89kx000ludm8qam634j1 200 in 97ms (compile: 16ms, render: 80ms)
+✓ Compiled in 196ms
+ GET /workout/cmo0f89kx000ludm8qam634j1 200 in 140ms (compile: 57ms, render: 83ms)
+ GET /calendar 200 in 220ms (compile: 129ms, render: 91ms)
+ GET /progress 200 in 372ms (compile: 241ms, render: 132ms)
+ GET /nutrition 200 in 186ms (compile: 128ms, render: 58ms)
+✓ Compiled in 280ms
+ GET /nutrition 200 in 88ms (compile: 5ms, render: 83ms)
+✓ Compiled in 152ms
+ GET /nutrition 200 in 77ms (compile: 7ms, render: 70ms)
+ GET /nutrition 200 in 51ms (compile: 4ms, render: 47ms)
+✓ Compiled in 190ms
+✓ Compiled in 132ms
+ GET /nutrition 200 in 71ms (compile: 4ms, render: 66ms)
+✓ Compiled in 118ms
+ GET /nutrition 200 in 51ms (compile: 4ms, render: 47ms)
+✓ Compiled in 210ms
+✓ Compiled in 245ms
+ POST /nutrition 200 in 8.6s (compile: 5ms, render: 8.6s)
+✓ Compiled in 216ms
+ POST /nutrition 200 in 10.6s (compile: 24ms, render: 10.6s)
+✓ Compiled in 258ms
+✓ Compiled in 206ms
+[?25h

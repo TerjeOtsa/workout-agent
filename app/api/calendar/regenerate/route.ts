@@ -16,7 +16,7 @@ export async function POST() {
     const activeGoal = await prisma.goalProfile.findFirst({
       where: { userId, isActive: true },
       orderBy: { createdAt: "desc" },
-      select: { rawText: true },
+      select: { id: true },
     });
 
     if (!activeGoal) {
@@ -50,9 +50,7 @@ export async function POST() {
       orderBy: { startDate: "desc" },
     });
 
-    await agentOrchestrator.runOnboarding(userId, activeGoal.rawText, {
-      referenceDate: today,
-    });
+    await agentOrchestrator.regenerateFromCurrentDate(userId);
 
     revalidatePath("/calendar");
     revalidatePath("/workout");

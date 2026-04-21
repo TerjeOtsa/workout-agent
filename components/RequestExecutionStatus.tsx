@@ -10,17 +10,17 @@ export function RequestExecutionStatus({ summary, className }: RequestExecutionS
   const toneClasses =
     summary.tone === "ai"
       ? {
-          shell: "border-cyan-400/20 bg-cyan-400/10 text-cyan-50",
-          badge: "border-cyan-300/25 bg-cyan-300/14 text-cyan-100",
+          shell: "border-teal-200 bg-teal-50 text-teal-700",
+          badge: "border-teal-300 bg-teal-100 text-teal-700",
         }
       : summary.tone === "fallback"
         ? {
-            shell: "border-amber-400/20 bg-amber-400/10 text-amber-50",
-            badge: "border-amber-300/25 bg-amber-300/14 text-amber-100",
+            shell: "border-amber-200 bg-amber-50 text-amber-700",
+            badge: "border-amber-300 bg-amber-100 text-amber-700",
           }
         : {
-            shell: "border-slate-200/10 bg-slate-200/6 text-slate-100",
-            badge: "border-slate-200/10 bg-slate-200/8 text-slate-100",
+            shell: "border-slate-200 bg-slate-50 text-slate-600",
+            badge: "border-slate-200 bg-slate-100 text-slate-600",
           };
 
   return (

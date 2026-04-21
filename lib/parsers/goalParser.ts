@@ -1,5 +1,19 @@
 export type PreferredSplit = "PPL" | "UPPER_LOWER" | "FULL_BODY" | "CUSTOM";
 
+export type ActivityType =
+  | "gym"
+  | "running"
+  | "cycling"
+  | "walking"
+  | "yoga"
+  | "bodyweight"
+  | "swimming"
+  | "hiit"
+  | "sports"
+  | "mixed";
+
+export type FitnessLevel = "beginner" | "intermediate" | "advanced";
+
 export type ParsedGoalProfile = {
   frequencyMin: number | null;
   frequencyMax: number | null;
@@ -12,6 +26,9 @@ export type ParsedGoalProfile = {
   dislikedExercises: string[];
   injuries: string[];
   painMentions: string[];
+  activityTypes: ActivityType[];
+  fitnessLevel: FitnessLevel;
+  targetEvent: string | null;
   rawText: string;
 };
 
@@ -22,6 +39,86 @@ const PRIMARY_GOAL_KEYWORDS: Record<string, string[]> = {
   rehab: ["rehab", "recovery", "pain free", "physical therapy", "pt"],
   fat_loss: ["fat loss", "lose weight", "cut", "lean out"],
 };
+
+const ACTIVITY_TYPE_KEYWORDS: Record<ActivityType, string[]> = {
+  gym: ["gym", "weight training", "weights", "lifting", "barbell", "dumbbell", "strength training", "powerlifting", "bodybuilding"],
+  running: ["run", "running", "jog", "jogging", "treadmill", "5k", "10k", "half marathon", "marathon", "trail run"],
+  cycling: ["cycling", "bike", "biking", "bicycle", "spin class", "indoor cycling", "road cycling"],
+  walking: ["walk", "walking", "hike", "hiking", "step"],
+  yoga: ["yoga", "pilates", "flexibility", "mobility", "stretch", "stretching", "vinyasa", "hatha"],
+  bodyweight: ["bodyweight", "body weight", "calisthenics", "no equipment", "home workout", "home workouts"],
+  swimming: ["swim", "swimming", "pool", "open water"],
+  hiit: ["hiit", "high intensity", "circuit training", "circuit", "boot camp", "bootcamp", "tabata"],
+  sports: ["football", "basketball", "tennis", "soccer", "rugby", "hockey", "martial arts", "boxing", "crossfit"],
+  mixed: ["mixed", "variety", "combination", "cross training", "cross-training"],
+};
+
+const TARGET_EVENT_KEYWORDS: Array<{ pattern: RegExp | string; label: string }> = [
+  { pattern: /marathon/, label: "marathon" },
+  { pattern: /half marathon|half-marathon/, label: "half marathon" },
+  { pattern: /10k|10 k\b/, label: "10K" },
+  { pattern: /5k|5 k\b/, label: "5K" },
+  { pattern: /triathlon/, label: "triathlon" },
+  { pattern: /competition|compete|competing/, label: "competition" },
+  { pattern: /race/, label: "race" },
+  { pattern: /powerlifting meet|pl meet/, label: "powerlifting meet" },
+];
+
+function parseActivityTypes(normalized: string): ActivityType[] {
+  const found = new Set<ActivityType>();
+  for (const [type, keywords] of Object.entries(ACTIVITY_TYPE_KEYWORDS) as Array<[ActivityType, string[]]>) {
+    if (keywords.some((kw) => normalized.includes(kw))) {
+      found.add(type);
+    }
+  }
+  // Default to gym if nothing detected and no explicit non-gym signal
+  if (found.size === 0) {
+    found.add("gym");
+  }
+  // If both gym and bodyweight detected, keep both; if bodyweight only, remove gym default
+  return Array.from(found);
+}
+
+function parseFitnessLevel(normalized: string): FitnessLevel {
+  if (
+    normalized.includes("beginner") ||
+    normalized.includes("complete beginner") ||
+    normalized.includes("just starting") ||
+    normalized.includes("new to") ||
+    normalized.includes("never worked out") ||
+    normalized.includes("sedentary") ||
+    normalized.includes("out of shape") ||
+    normalized.includes("unfit") ||
+    normalized.includes("haven't exercised") ||
+    normalized.includes("haven't worked out") ||
+    normalized.includes("first time") ||
+    normalized.includes("getting back") ||
+    normalized.includes("returning")
+  ) {
+    return "beginner";
+  }
+  if (
+    normalized.includes("advanced") ||
+    normalized.includes("experienced") ||
+    normalized.includes("competitive") ||
+    normalized.includes("athlete") ||
+    normalized.includes("powerlifter") ||
+    normalized.includes("trained for years") ||
+    normalized.includes("years of training")
+  ) {
+    return "advanced";
+  }
+  return "intermediate";
+}
+
+function parseTargetEvent(normalized: string): string | null {
+  for (const { pattern, label } of TARGET_EVENT_KEYWORDS) {
+    if (typeof pattern === "string" ? normalized.includes(pattern) : pattern.test(normalized)) {
+      return label;
+    }
+  }
+  return null;
+}
 
 const EXERCISE_TERMS = [
   "back squat",
@@ -185,7 +282,7 @@ function parseEquipment(normalized: string) {
   return [...new Set(equipment)];
 }
 
-function parsePrimaryGoals(normalized: string) {
+function parsePrimaryGoals(normalized: string, activityTypes: ActivityType[]) {
   const goals = new Set<string>();
   for (const [goal, terms] of Object.entries(PRIMARY_GOAL_KEYWORDS)) {
     if (terms.some((term) => normalized.includes(term))) {
@@ -200,12 +297,18 @@ function parsePrimaryGoals(normalized: string) {
     if (normalized.includes("get strong") || normalized.includes("lift heavier")) {
       goals.add("strength");
     }
-    if (normalized.includes("lose fat") || normalized.includes("weight loss")) {
+    if (normalized.includes("lose fat") || normalized.includes("weight loss") || normalized.includes("lose weight")) {
       goals.add("fat_loss");
     }
-    if (normalized.includes("maintain")) {
+    if (normalized.includes("maintain") || normalized.includes("stay active") || normalized.includes("feel better") || normalized.includes("feel healthier")) {
       goals.add("maintain");
     }
+  }
+
+  // Infer endurance goal from cardio activity types
+  const cardioTypes: ActivityType[] = ["running", "cycling", "swimming", "walking"];
+  if (activityTypes.some((t) => cardioTypes.includes(t)) && !goals.has("fat_loss") && !goals.has("hypertrophy") && !goals.has("strength")) {
+    goals.add("endurance");
   }
 
   if (goals.size === 0) {
@@ -325,7 +428,10 @@ export function parseGoalText(rawText: string): ParsedGoalProfile {
   const preferredSplit = parseSplit(normalized);
   const sessionMinutes = parseSessionMinutes(normalized);
   const equipment = parseEquipment(normalized);
-  const primaryGoals = parsePrimaryGoals(normalized);
+  const activityTypes = parseActivityTypes(normalized);
+  const fitnessLevel = parseFitnessLevel(normalized);
+  const targetEvent = parseTargetEvent(normalized);
+  const primaryGoals = parsePrimaryGoals(normalized, activityTypes);
   const focusAreas = parseFocusAreas(normalized);
   const likedExercises = parseLikedExercises(normalized);
   const dislikedExercises = parseDislikedExercises(normalized);
@@ -344,5 +450,8 @@ export function parseGoalText(rawText: string): ParsedGoalProfile {
     dislikedExercises,
     injuries,
     painMentions,
+    activityTypes,
+    fitnessLevel,
+    targetEvent,
   };
 }

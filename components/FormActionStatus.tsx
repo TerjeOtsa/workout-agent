@@ -16,6 +16,7 @@ export const WEEK_BUILD_PROGRESS_STEPS: TaskProgressStep[] = [
   { label: "Designing sessions", target: 72, durationMs: 4200 },
   { label: "Checking safety", target: 88, durationMs: 2200 },
   { label: "Saving your plan", target: 94, durationMs: 1400 },
+  { label: "Almost done", target: 99, durationMs: 22000 },
 ];
 
 type TaskProgressProps = {
@@ -68,7 +69,7 @@ export function TaskProgress({ active, title, steps, className }: TaskProgressPr
           : Math.round(currentStep.from + (currentStep.target - currentStep.from) * localProgress);
 
       setStepIndex(timeline.indexOf(currentStep));
-      setProgress(Math.max(6, Math.min(94, nextProgress)));
+      setProgress(Math.max(6, Math.min(99, nextProgress)));
     };
 
     tick();
@@ -83,17 +84,17 @@ export function TaskProgress({ active, title, steps, className }: TaskProgressPr
   const currentStep = steps[Math.min(stepIndex, steps.length - 1)];
 
   return (
-    <div className={cn("rounded-2xl border border-cyan-400/15 bg-cyan-400/8 p-4", className)}>
+    <div className={cn("rounded-xl border border-teal-200 bg-teal-50 p-4", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="section-kicker text-[0.72rem]">In progress</p>
           <p className="mt-1 text-sm font-semibold text-main md:text-base">{title}</p>
         </div>
-        <span className="chip chip-accent">{progress}%</span>
+        <span className={cn("chip chip-accent", progress >= 99 && "animate-pulse")}>{progress}%</span>
       </div>
 
       <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"
+        className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -101,22 +102,22 @@ export function TaskProgress({ active, title, steps, className }: TaskProgressPr
         aria-label={title}
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-teal-300 to-emerald-300 transition-[width] duration-300 ease-out"
+          className="h-full rounded-full bg-teal-600 transition-[width] duration-300 ease-out"
           style={{ width: `${progress}%` }}
         />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-soft md:text-sm">
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs md:text-sm">
         {steps.map((step, index) => (
           <span
             key={step.label}
             className={cn(
               "rounded-full border px-2.5 py-1 transition-colors",
               index === stepIndex
-                ? "border-cyan-300/35 bg-cyan-300/16 text-cyan-50"
+                ? "border-teal-300 bg-teal-100 text-teal-700"
                 : index < stepIndex
-                  ? "border-emerald-300/25 bg-emerald-300/12 text-emerald-100"
-                  : "border-white/10 bg-white/5 text-muted",
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-slate-200 bg-white text-slate-400",
             )}
           >
             {step.label}
@@ -124,7 +125,18 @@ export function TaskProgress({ active, title, steps, className }: TaskProgressPr
         ))}
       </div>
 
-      {currentStep ? <p className="mt-3 text-sm leading-6 text-soft">{currentStep.label}...</p> : null}
+      {currentStep ? (
+        <p className="mt-3 text-sm leading-6 text-teal-700">
+          {currentStep.label}
+          {progress >= 94 ? (
+            <span className="ml-1 inline-flex gap-0.5">
+              <span className="animate-bounce" style={{ animationDelay: "0ms" }}>.</span>
+              <span className="animate-bounce" style={{ animationDelay: "150ms" }}>.</span>
+              <span className="animate-bounce" style={{ animationDelay: "300ms" }}>.</span>
+            </span>
+          ) : "..."}
+        </p>
+      ) : null}
     </div>
   );
 }

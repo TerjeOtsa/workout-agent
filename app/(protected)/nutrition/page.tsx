@@ -3,6 +3,12 @@ import { Prisma } from "@prisma/client";
 import { addDays, startOfDay } from "date-fns";
 import { revalidatePath } from "next/cache";
 import { Card } from "@/components/Card";
+import {
+  FormTaskProgress,
+  PendingSubmitButton,
+  type TaskProgressStep,
+} from "@/components/FormActionStatus";
+import { MealChat } from "@/components/MealChat";
 import { agentOrchestrator } from "@/lib/agents/orchestrator";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -15,11 +21,29 @@ type LoggedMealMetadata = {
   assumptions: string[];
 };
 
+const MEAL_LOG_PROGRESS_STEPS: TaskProgressStep[] = [
+  { label: "Reading meal", target: 28, durationMs: 700 },
+  { label: "Estimating macros", target: 68, durationMs: 2500 },
+  { label: "Checking portions", target: 88, durationMs: 1800 },
+  { label: "Saving meal", target: 96, durationMs: 900 },
+  { label: "Almost done", target: 99, durationMs: 12000 },
+];
+
+const activeMealLogKeys = new Set<string>();
+
 function parsePantryNames(raw: string) {
   return raw
     .split(/,|\n/)
     .map((value) => value.trim())
     .filter(Boolean);
+}
+
+function normalizeMealLogKey(userId: string, rawText: string) {
+  return `${userId}:${rawText.toLowerCase().replace(/\s+/g, " ").trim()}`;
+}
+
+function normalizeMealText(rawText: string) {
+  return rawText.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function parseLoggedMealMetadata(parsedItems: Prisma.JsonValue | null): LoggedMealMetadata {
@@ -82,32 +106,58 @@ async function logMealAction(formData: FormData) {
     return;
   }
 
-  const result = await agentOrchestrator.runNutrition(user.id, rawText);
-  if (!result.mealLog) {
+  const activeKey = normalizeMealLogKey(user.id, rawText);
+  if (activeMealLogKeys.has(activeKey)) {
     return;
   }
 
-  await prisma.nutritionLog.create({
-    data: {
-      userId: user.id,
-      rawText,
-      calories: result.mealLog.calories,
-      proteinG: result.mealLog.proteinG,
-      carbsG: result.mealLog.carbsG,
-      fatG: result.mealLog.fatG,
-      confidence: result.mealLog.confidence,
-      parsedItems: {
-        items: result.mealLog.parsedItems,
-        mode: result.mealLog.estimationMode,
-        providerLabel: result.mealLog.providerLabel,
-        note: result.mealLog.estimationNote ?? null,
-        assumptions: result.mealLog.assumptions ?? [],
-      } as Prisma.InputJsonValue,
-    },
-  });
+  activeMealLogKeys.add(activeKey);
+  try {
+    const recentMealCandidates = await prisma.nutritionLog.findMany({
+      where: {
+        userId: user.id,
+        loggedAt: {
+          gte: new Date(Date.now() - 2 * 60 * 1000),
+        },
+      },
+      select: { rawText: true },
+    });
+    const recentDuplicate = recentMealCandidates.some(
+      (log) => normalizeMealText(log.rawText) === normalizeMealText(rawText),
+    );
+    if (recentDuplicate) {
+      return;
+    }
 
-  revalidatePath("/nutrition");
-  revalidatePath("/progress");
+    const result = await agentOrchestrator.runNutrition(user.id, rawText);
+    if (!result.mealLog) {
+      return;
+    }
+
+    await prisma.nutritionLog.create({
+      data: {
+        userId: user.id,
+        rawText,
+        calories: result.mealLog.calories,
+        proteinG: result.mealLog.proteinG,
+        carbsG: result.mealLog.carbsG,
+        fatG: result.mealLog.fatG,
+        confidence: result.mealLog.confidence,
+        parsedItems: {
+          items: result.mealLog.parsedItems,
+          mode: result.mealLog.estimationMode,
+          providerLabel: result.mealLog.providerLabel,
+          note: result.mealLog.estimationNote ?? null,
+          assumptions: result.mealLog.assumptions ?? [],
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    revalidatePath("/nutrition");
+    revalidatePath("/progress");
+  } finally {
+    activeMealLogKeys.delete(activeKey);
+  }
 }
 
 async function addPantryItemAction(formData: FormData) {
@@ -203,12 +253,10 @@ export default async function NutritionPage({
   const params = await searchParams;
   const tabParam = typeof params.tab === "string" ? params.tab.toLowerCase() : "";
   const activeTab = tabParam === "meal" ? "meal" : "calorie";
-  const ideaQuery = typeof params.idea === "string" ? params.idea.trim() : "";
 
   const calorieSnapshotPromise = activeTab === "calorie" ? agentOrchestrator.runNutrition(user.id) : Promise.resolve(null);
-  const mealIdeasSnapshotPromise = activeTab === "meal" ? agentOrchestrator.runMealIdeas(user.id, ideaQuery) : Promise.resolve(null);
 
-  const [pantryItems, logs, nutritionSnapshot, mealIdeasSnapshot] = await Promise.all([
+  const [pantryItems, logs, nutritionSnapshot] = await Promise.all([
     prisma.pantryItem.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
@@ -219,7 +267,6 @@ export default async function NutritionPage({
       take: 30,
     }),
     calorieSnapshotPromise,
-    mealIdeasSnapshotPromise,
   ]);
 
   const todayTotals = logs
@@ -237,10 +284,7 @@ export default async function NutritionPage({
       { calories: 0, protein: 0 },
     );
 
-  const mealIdeas = mealIdeasSnapshot?.mealIdeas ?? null;
-  const selectedRecipe = mealIdeas?.suggestions[0] ?? null;
-
-  const mealTabHref = ideaQuery ? `/nutrition?tab=meal&idea=${encodeURIComponent(ideaQuery)}` : "/nutrition?tab=meal";
+  const pantryNames = pantryItems.map((item) => item.name);
   const calorieTabHref = "/nutrition?tab=calorie";
 
   return (
@@ -249,7 +293,7 @@ export default async function NutritionPage({
         <Link href={calorieTabHref} prefetch={false} className="segmented-tab" data-active={activeTab === "calorie"}>
           Calorie Prepping
         </Link>
-        <Link href={mealTabHref} prefetch={false} className="segmented-tab" data-active={activeTab === "meal"}>
+        <Link href="/nutrition?tab=meal" prefetch={false} className="segmented-tab" data-active={activeTab === "meal"}>
           Meal Prepping
         </Link>
       </div>
@@ -286,9 +330,15 @@ export default async function NutritionPage({
                     placeholder='Example: "2 eggs, oatmeal, banana, protein shake"'
                     required
                   />
-                  <button type="submit" className="btn-primary">
-                    Log meal
-                  </button>
+                  <PendingSubmitButton
+                    idleLabel="Log meal"
+                    pendingLabel="Estimating..."
+                    className="btn-primary"
+                  />
+                  <FormTaskProgress
+                    title="Estimating meal"
+                    steps={MEAL_LOG_PROGRESS_STEPS}
+                  />
                 </form>
                 <form action={clearTodayMealsAction}>
                   <button type="submit" className="btn-secondary">
@@ -393,166 +443,7 @@ export default async function NutritionPage({
             </div>
           </Card>
 
-          <div className="space-y-4">
-            <Card
-              title="Meal helper"
-              subtitle="Describe what you want to cook. You will get one pantry-aware recipe at a time."
-              titleClassName="text-xl md:text-2xl"
-              subtitleClassName="text-base"
-            >
-              <form action="/nutrition" method="get" className="space-y-3">
-                <input type="hidden" name="tab" value="meal" />
-                <label className="block">
-                  <span className="mb-2 block text-base font-semibold text-main">What do you want to make?</span>
-                  <textarea
-                    name="idea"
-                    defaultValue={ideaQuery}
-                    rows={4}
-                    placeholder='Example: "Make me a simple high-protein chicken rice bowl from what I have."'
-                    className="w-full px-4 py-4 text-base leading-7"
-                  />
-                </label>
-                <p className="text-base leading-7 text-soft">
-                  Ask for a dish, a meal type, or a style. Change the prompt if you want a different recipe.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" className="btn-primary">
-                    Create recipe
-                  </button>
-                  <Link href="/nutrition?tab=meal" prefetch={false} className="btn-secondary">
-                    Reset
-                  </Link>
-                </div>
-              </form>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {[
-                  "Make me a fast high-protein lunch from what I have",
-                  "I want a cheap egg and oat breakfast",
-                  "Give me a simple chicken pasta dinner",
-                  "Make me a portable snack with my groceries",
-                ].map((preset) => (
-                  <Link
-                    key={preset}
-                    href={`/nutrition?tab=meal&idea=${encodeURIComponent(preset)}`}
-                    prefetch={false}
-                    className="chip hover:bg-white/10"
-                  >
-                    {preset}
-                  </Link>
-                ))}
-              </div>
-
-              {mealIdeas ? (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className={mealIdeas.generationMode === "ai" ? "chip chip-accent" : "chip"}>
-                    {mealIdeas.generationMode === "ai" ? `AI recipe / ${mealIdeas.providerLabel}` : "Local recipe"}
-                  </span>
-                  <p className="text-sm leading-6 text-soft">{mealIdeas.note}</p>
-                </div>
-              ) : null}
-            </Card>
-
-            <Card
-              title={selectedRecipe ? selectedRecipe.title : "Recipe"}
-              subtitle={
-                selectedRecipe
-                  ? "Ingredients first, then exact steps in cooking order."
-                  : "Write what you want to cook and the app will turn your groceries into one recipe."
-              }
-              titleClassName="text-xl md:text-2xl"
-              subtitleClassName="text-base"
-            >
-              {selectedRecipe ? (
-                <div className="space-y-4">
-                  <div className="surface-row p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-lg font-semibold text-main">{selectedRecipe.title}</p>
-                        <p className="mt-2 text-base leading-7 text-soft">{selectedRecipe.summary}</p>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <span className="chip">{selectedRecipe.estimatedMinutes} min</span>
-                        <span className="chip">{Math.round(selectedRecipe.pantryCoverage * 100)}% pantry fit</span>
-                      </div>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {selectedRecipe.tags.map((tag) => (
-                        <span key={`${selectedRecipe.key}-${tag}`} className="chip">
-                          {tag.replaceAll("_", " ")}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 lg:grid-cols-2">
-                    <div className="surface-row p-4">
-                      <p className="section-kicker">Pantry used</p>
-                      <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-7 text-soft">
-                        {selectedRecipe.pantryUsed.length > 0 ? (
-                          selectedRecipe.pantryUsed.map((item) => <li key={item}>{item}</li>)
-                        ) : (
-                          <li>No strong pantry matches detected yet.</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    <div className="surface-row p-4">
-                      <p className="section-kicker">Need to add</p>
-                      <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-7 text-soft">
-                        {selectedRecipe.missingPantryItems.length > 0 ? (
-                          selectedRecipe.missingPantryItems.map((item) => <li key={item}>{item}</li>)
-                        ) : (
-                          <li>No important missing items.</li>
-                        )}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div className="surface-row p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="section-kicker">Ingredients</p>
-                      <span className="text-sm text-muted">Follow the amounts listed here</span>
-                    </div>
-                    <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-7 text-soft">
-                      {selectedRecipe.ingredients.map((ingredient) => (
-                        <li key={ingredient}>{ingredient}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="surface-row p-4">
-                    <p className="section-kicker">Step-by-step guide</p>
-                    <div className="mt-4 space-y-3">
-                      {selectedRecipe.method.map((step, index) => (
-                        <div key={`${selectedRecipe.key}-step-${index + 1}`} className="rounded-2xl border border-white/10 bg-white/4 p-4">
-                          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">Step {index + 1}</p>
-                          <p className="mt-2 text-base leading-7 text-soft">{step}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {selectedRecipe.tips.length > 0 ? (
-                    <div className="surface-row p-4">
-                      <p className="section-kicker">Helpful notes</p>
-                      <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-7 text-soft">
-                        {selectedRecipe.tips.map((tip) => (
-                          <li key={tip}>{tip}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="surface-row p-4">
-                  <p className="text-base leading-7 text-soft">
-                    No recipe yet. Add groceries on the left, then describe what you want to make.
-                  </p>
-                </div>
-              )}
-            </Card>
-          </div>
+          <MealChat pantryItems={pantryNames} nutritionGoal={user.nutritionGoal} />
         </div>
       )}
     </main>

@@ -1,0 +1,35 @@
+
+> overload-coach@0.1.0 dev
+> next dev --port 3002
+
+▲ Next.js 16.1.6 (Turbopack)
+- Local:         http://localhost:3002
+- Network:       http://192.168.72.89:3002
+- Environments: .env.local, .env
+
+✓ Starting...
+Creating turbopack project { dir: 'C:\\Users\\terje\\workout agent', testMode: true }
+✓ Ready in 1010ms
+ GET /auth?error=google_not_configured 200 in 1296ms (compile: 1148ms, render: 148ms)
+ GET /auth 200 in 39ms (compile: 5ms, render: 34ms)
+ POST /api/auth/login 200 in 361ms (compile: 196ms, render: 166ms)
+ POST /api/auth/login 200 in 87ms (compile: 3ms, render: 85ms)
+ GET /calendar 200 in 836ms (compile: 581ms, render: 255ms)
+ GET /auth?error=google_not_configured 200 in 57ms (compile: 6ms, render: 51ms)
+ GET /auth?error=google_not_configured 200 in 41ms (compile: 5ms, render: 36ms)
+ GET /auth 200 in 52ms (compile: 5ms, render: 47ms)
+ POST /api/auth/login 200 in 93ms (compile: 4ms, render: 89ms)
+ GET /calendar 200 in 127ms (compile: 4ms, render: 123ms)
+ GET /calendar 200 in 87ms (compile: 22ms, render: 66ms)
+ GET /onboarding 200 in 317ms (compile: 208ms, render: 109ms)
+ GET /calendar 200 in 58ms (compile: 3ms, render: 55ms)
+ GET /calendar 200 in 55ms (compile: 4ms, render: 51ms)
+ GET /onboarding 200 in 42ms (compile: 3ms, render: 39ms)
+ GET /calendar?updated=1776279966091 200 in 102ms (compile: 4ms, render: 97ms)
+ POST /onboarding 303 in 114s (compile: 6ms, render: 114s)
+ GET /onboarding 200 in 73ms (compile: 4ms, render: 69ms)
+✓ Compiled in 992ms
+ GET /onboarding 200 in 1034ms (compile: 747ms, render: 287ms)
+  Reload env: .env.local
+ GET /onboarding 200 in 300ms (compile: 150ms, render: 150ms)
+[?25h

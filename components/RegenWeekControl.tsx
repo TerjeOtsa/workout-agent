@@ -134,8 +134,8 @@ export function RegenWeekControl({
       <p className="text-xs text-muted">
         {remaining <= 0 ? `Daily limit reached (${used}/${limit}).` : `${remaining} of ${limit} regenerations left today.`}
       </p>
-      {message ? <p className="text-xs text-emerald-200">{message}</p> : null}
-      {error ? <p className="text-xs text-rose-200">{error}</p> : null}
+      {message ? <p className="text-xs text-emerald-700">{message}</p> : null}
+      {error ? <p className="text-xs text-rose-700">{error}</p> : null}
       <TaskProgress
         active={pending}
         title={hasExistingWeek ? "Rebuilding your week" : "Building your week"}

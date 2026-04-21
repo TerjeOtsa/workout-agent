@@ -102,6 +102,68 @@ describe("NutritionAgent", () => {
     expect(result.mealLog?.assumptions).toEqual(["used 2 large eggs", "used 1 cooked cup of oatmeal"]);
   });
 
+  it("keeps whole-item AI corrections when the deterministic parser undercounts pizza", async () => {
+    shouldUseLlmRefinementMock.mockReturnValue(true);
+    generateStructuredOutputMock.mockResolvedValue({
+      note: "Adjusted to a whole packaged item instead of a single serving.",
+      assumptions: ["used one full frozen pizza"],
+      items: [
+        {
+          label: "Big One pepperoni frozen pizza",
+          quantityText: "1 whole pizza",
+          calories: 980,
+          proteinG: 42,
+          carbsG: 108,
+          fatG: 46,
+        },
+      ],
+      confidence: 0.84,
+    });
+
+    const agent = new NutritionAgent();
+    const result = await agent.execute("user_1", {
+      user: makeUser() as never,
+      rawText: "1 big one pepperoni frozen pizza",
+    });
+
+    expect(generateStructuredOutputMock).toHaveBeenCalledTimes(1);
+    const prompt = generateStructuredOutputMock.mock.calls[0]?.[0]?.userPrompt ?? "";
+    expect(prompt).toContain("whole item or package");
+    expect(prompt).toContain("If the raw text says 1 pizza or 1 frozen pizza");
+    expect(prompt).toContain("Never describe a whole item while returning single-serving calories.");
+    expect(result.mealLog?.estimationMode).toBe("ai");
+    expect(result.mealLog?.providerLabel).toBe("NVIDIA");
+    expect(result.mealLog?.calories).toBe(980);
+  });
+
+  it("still falls back on large unexplained AI drifts", async () => {
+    shouldUseLlmRefinementMock.mockReturnValue(true);
+    generateStructuredOutputMock.mockResolvedValue({
+      note: "Made a much larger estimate.",
+      assumptions: ["used very large portions"],
+      items: [
+        {
+          label: "eggs and oatmeal",
+          quantityText: "extra large bowl",
+          calories: 900,
+          proteinG: 40,
+          carbsG: 80,
+          fatG: 35,
+        },
+      ],
+      confidence: 0.7,
+    });
+
+    const agent = new NutritionAgent();
+    const result = await agent.execute("user_1", {
+      user: makeUser() as never,
+      rawText: "2 eggs and oatmeal",
+    });
+
+    expect(result.mealLog?.estimationMode).toBe("deterministic");
+    expect(result.mealLog?.providerLabel).toBe("Local rules");
+  });
+
   it("uses AI to refine pantry meal ideas when available", async () => {
     shouldUseLlmRefinementMock.mockReturnValue(true);
     generateStructuredOutputMock.mockResolvedValue({

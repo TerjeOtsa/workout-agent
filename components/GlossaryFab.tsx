@@ -30,7 +30,7 @@ export function GlossaryFab({ title = "Glossary", entries }: GlossaryFabProps) {
       <button
         type="button"
         onClick={openGlossary}
-        className="fixed right-4 bottom-4 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full border border-teal-300/30 bg-slate-950/92 text-teal-100 shadow-[0_18px_34px_rgba(2,6,23,0.5)] ring-1 ring-teal-400/20 hover:bg-slate-900"
+        className="fixed right-4 bottom-4 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full border border-teal-300 bg-white text-teal-700 shadow-md hover:bg-teal-50"
         aria-label="Open glossary search"
       >
         <svg
@@ -71,8 +71,8 @@ export function GlossaryFab({ title = "Glossary", entries }: GlossaryFabProps) {
                       onClick={() => setSelectedTerm(entry.term)}
                       className={`w-full rounded-xl px-3 py-2 text-left text-sm transition-colors ${
                         selectedEntry?.term === entry.term
-                          ? "bg-teal-400/16 font-semibold text-teal-100"
-                          : "text-soft hover:bg-white/8"
+                          ? "bg-teal-50 font-semibold text-teal-700"
+                          : "text-soft hover:bg-slate-100"
                       }`}
                     >
                       {entry.term}

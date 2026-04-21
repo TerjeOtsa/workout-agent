@@ -276,7 +276,7 @@ export default async function RunWorkoutSessionPage({
   return (
     <main className="space-y-5">
       {showReward ? (
-        <Card className="border-emerald-300/20 bg-[linear-gradient(135deg,rgba(34,197,94,0.18),rgba(20,184,166,0.14))]">
+        <Card className="border-emerald-200 bg-emerald-50">
           <div className="flex items-start gap-3">
             <div className="rounded-full bg-emerald-500/90 p-2 text-white">
               <svg
@@ -326,7 +326,7 @@ export default async function RunWorkoutSessionPage({
                 Do the set, then enter what you actually lifted. Keep it simple: weight, reps, and effort if you want.
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-right">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-right">
               <p className="section-kicker text-[0.75rem]">Sets logged</p>
               <p className="mt-2 text-2xl font-semibold text-main md:text-3xl">
                 {loggedSetCount}/{targetSetCount}
@@ -385,7 +385,7 @@ export default async function RunWorkoutSessionPage({
             <input type="hidden" name="sessionExerciseId" value={currentExercise.id} />
             <input type="hidden" name="currentEx" value={currentIndex} />
             {nextExerciseIndex !== null ? <input type="hidden" name="nextEx" value={nextExerciseIndex} /> : null}
-            <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-medium leading-6 text-soft md:text-base">
                 Suggested start:
                 {" "}
@@ -527,7 +527,7 @@ export default async function RunWorkoutSessionPage({
             <Link
               href={`/workout/${dayPlan.id}`}
               prefetch={false}
-              className="mt-4 inline-flex text-base text-teal-100 underline"
+              className="mt-4 inline-flex text-base text-teal-700 underline"
             >
               Back to session builder
             </Link>

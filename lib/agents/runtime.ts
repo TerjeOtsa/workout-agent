@@ -23,9 +23,5 @@ export function isExternalLlmProviderConfigured() {
 }
 
 export function shouldUseLlmRefinement() {
-  return (
-    isAgentOrchestrationEnabled() &&
-    process.env.LLM_ENABLE_REFINEMENT === "true" &&
-    isExternalLlmProviderConfigured()
-  );
+  return isAgentOrchestrationEnabled() && isExternalLlmProviderConfigured();
 }

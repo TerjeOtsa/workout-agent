@@ -11,12 +11,12 @@ export default function ProtectedLoading() {
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from({ length: 4 }).map((_, index) => (
           <section key={index} className="app-card animate-pulse p-4">
-            <div className="h-4 w-40 rounded bg-white/12" />
-            <div className="mt-3 h-3 w-56 rounded bg-white/8" />
+            <div className="h-4 w-40 rounded bg-slate-200" />
+            <div className="mt-3 h-3 w-56 rounded bg-slate-200" />
             <div className="mt-4 space-y-2">
-              <div className="h-10 rounded bg-white/8" />
-              <div className="h-10 rounded bg-white/6" />
-              <div className="h-10 rounded bg-white/5" />
+              <div className="h-10 rounded bg-slate-200" />
+              <div className="h-10 rounded bg-slate-100" />
+              <div className="h-10 rounded bg-slate-100" />
             </div>
           </section>
         ))}

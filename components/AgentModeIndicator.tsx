@@ -11,16 +11,16 @@ export function AgentModeIndicator({ summary, compact = false, className }: Agen
   const toneClasses =
     summary.tone === "ai"
       ? {
-          compact: "border-cyan-400/30 bg-cyan-400/12 text-cyan-100",
-          dot: "bg-cyan-300",
-          full: "border-cyan-400/20 bg-cyan-400/10 text-cyan-50",
-          badge: "border-cyan-300/25 bg-cyan-300/14 text-cyan-100",
+          compact: "border-teal-200 bg-teal-50 text-teal-700",
+          dot: "bg-teal-500",
+          full: "border-teal-200 bg-teal-50 text-teal-700",
+          badge: "border-teal-300 bg-teal-100 text-teal-700",
         }
       : {
-          compact: "border-amber-400/30 bg-amber-400/12 text-amber-100",
-          dot: "bg-amber-300",
-          full: "border-amber-400/20 bg-amber-400/10 text-amber-50",
-          badge: "border-amber-300/25 bg-amber-300/14 text-amber-100",
+          compact: "border-amber-200 bg-amber-50 text-amber-700",
+          dot: "bg-amber-400",
+          full: "border-amber-200 bg-amber-50 text-amber-700",
+          badge: "border-amber-300 bg-amber-100 text-amber-700",
         };
 
   if (compact) {

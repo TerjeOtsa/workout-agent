@@ -105,13 +105,13 @@ export function ExerciseProgressExplorer({ entries }: ExplorerProps) {
               className={cn(
                 "rounded-2xl border px-4 py-3 text-left transition",
                 active
-                  ? "border-teal-300/40 bg-teal-400/15 text-main"
-                  : "border-white/10 bg-white/5 text-soft hover:bg-white/8",
+                  ? "border-teal-300 bg-teal-50 text-main"
+                  : "border-slate-200 bg-white text-soft hover:bg-slate-50",
               )}
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="text-base font-semibold">{bodyPart.label}</span>
-                <span className="rounded-full bg-black/20 px-2.5 py-1 text-xs font-semibold text-soft">{count}</span>
+                <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-soft">{count}</span>
               </div>
               <p className="mt-1 text-sm text-muted">{count === 1 ? "1 exercise" : `${count} exercises`}</p>
             </button>
@@ -141,8 +141,8 @@ export function ExerciseProgressExplorer({ entries }: ExplorerProps) {
                     className={cn(
                       "w-full rounded-2xl border px-4 py-3 text-left transition",
                       active
-                        ? "border-teal-300/40 bg-teal-400/15"
-                        : "border-white/10 bg-white/4 hover:bg-white/8",
+                        ? "border-teal-300 bg-teal-50"
+                        : "border-slate-200 bg-slate-50 hover:bg-slate-100",
                     )}
                   >
                     <p className="text-base font-semibold text-main">{entry.exerciseName}</p>
@@ -156,7 +156,7 @@ export function ExerciseProgressExplorer({ entries }: ExplorerProps) {
                 );
               })
             ) : (
-              <div className="rounded-2xl border border-white/10 bg-white/4 px-4 py-5 text-sm text-soft">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 text-sm text-soft">
                 No logged exercises for this body part yet.
               </div>
             )}
@@ -167,7 +167,7 @@ export function ExerciseProgressExplorer({ entries }: ExplorerProps) {
           {selectedExercise ? (
             <ExerciseChartPanel entry={selectedExercise} />
           ) : (
-            <div className="flex min-h-[24rem] items-center justify-center rounded-2xl border border-dashed border-white/12 bg-white/3 px-6 text-center text-soft">
+            <div className="flex min-h-[24rem] items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 text-center text-soft">
               Pick an exercise to see how the load has moved over time.
             </div>
           )}
@@ -201,7 +201,7 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
         />
       </div>
 
-      <div className="rounded-[1.25rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))] p-3 md:p-4">
+      <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-3 md:p-4">
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-soft">Weight progression</p>
           <p className="text-xs text-muted">X axis: time | Y axis: weight</p>
@@ -210,12 +210,12 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
         <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="h-[20rem] w-full overflow-visible">
           <defs>
             <linearGradient id="progress-line" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#67e8f9" />
-              <stop offset="100%" stopColor="#2dd4bf" />
+              <stop offset="0%" stopColor="#0d9488" />
+              <stop offset="100%" stopColor="#0f766e" />
             </linearGradient>
             <linearGradient id="progress-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(45, 212, 191, 0.35)" />
-              <stop offset="100%" stopColor="rgba(45, 212, 191, 0.02)" />
+              <stop offset="0%" stopColor="rgba(13, 148, 136, 0.18)" />
+              <stop offset="100%" stopColor="rgba(13, 148, 136, 0.02)" />
             </linearGradient>
           </defs>
 
@@ -226,10 +226,10 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
                 x2={chart.width - chart.padding.right}
                 y1={tick.y}
                 y2={tick.y}
-                stroke="rgba(159, 176, 199, 0.14)"
+                stroke="#e5e7eb"
                 strokeWidth="1"
               />
-              <text x={chart.padding.left - 12} y={tick.y + 4} textAnchor="end" fontSize="12" fill="#9fb0c7">
+              <text x={chart.padding.left - 12} y={tick.y + 4} textAnchor="end" fontSize="12" fill="#6b7280">
                 {tick.label}
               </text>
             </g>
@@ -240,8 +240,8 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
 
           {chart.points.map((point, index) => (
             <g key={`${point.dateIso}-${index}`}>
-              <circle cx={point.x} cy={point.y} r="6" fill="#081120" stroke="#67e8f9" strokeWidth="3" />
-              <text x={point.x} y={point.y - 14} textAnchor="middle" fontSize="12" fill="#d7e0ee">
+              <circle cx={point.x} cy={point.y} r="6" fill="#ffffff" stroke="#0d9488" strokeWidth="3" />
+              <text x={point.x} y={point.y - 14} textAnchor="middle" fontSize="12" fill="#374151">
                 {point.weightKg.toFixed(1)}
               </text>
             </g>
@@ -252,7 +252,7 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
             x2={chart.width - chart.padding.right}
             y1={chart.height - chart.padding.bottom}
             y2={chart.height - chart.padding.bottom}
-            stroke="rgba(159, 176, 199, 0.18)"
+            stroke="#e5e7eb"
             strokeWidth="1"
           />
 
@@ -263,7 +263,7 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
                 x2={tick.x}
                 y1={chart.height - chart.padding.bottom}
                 y2={chart.height - chart.padding.bottom + 6}
-                stroke="rgba(159, 176, 199, 0.28)"
+                stroke="#d1d5db"
                 strokeWidth="1"
               />
               <text
@@ -271,7 +271,7 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
                 y={chart.height - chart.padding.bottom + 22}
                 textAnchor="middle"
                 fontSize="12"
-                fill="#9fb0c7"
+                fill="#6b7280"
               >
                 {tick.label}
               </text>
@@ -285,7 +285,7 @@ function ExerciseChartPanel({ entry }: { entry: ExerciseProgressEntry }) {
 
 function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-4">
+    <div className="surface-row px-4 py-4">
       <p className="text-sm font-semibold uppercase tracking-[0.16em] text-muted">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-main">{value}</p>
       <p className="mt-2 text-sm text-soft">{note}</p>
